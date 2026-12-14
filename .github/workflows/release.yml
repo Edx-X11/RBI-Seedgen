@@ -1,10 +1,13 @@
 name: Release
 
-# When a release is published (Releases > Draft a new release, tag like v1.0.0), builds seedgen with that version,
-# tests it and attaches seedgen-<version>.jar and its SHA-256 to the release.
+# When the version in VERSION reaches main without a release yet, this builds RBI Seedgen with that version, tests it,
+# and publishes a GitHub release tagged v<version> with seedgen-<version>.jar and its SHA-256.
+# Bump VERSION in a pull request, merge, and it's out. (Run it by hand from the Actions tab too.)
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths: ['VERSION']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,17 +17,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - name: Build and test
+      - name: Build, test and release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="$(tr -d ' \n' < VERSION)"
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "v$v is already released."; exit 0; fi
           ./build.sh "$v"
           cp build/seedgen.jar "seedgen-$v.jar"
           sha256sum "seedgen-$v.jar" > SHA256SUMS.txt
-      - name: Attach to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" seedgen-*.jar SHA256SUMS.txt --clobber
+          gh release create "v$v" "seedgen-$v.jar" SHA256SUMS.txt --title "RBI Seedgen $v" \
+            --notes "Run it with Java 21: \`java -jar seedgen-$v.jar --help\`. The library is the same jar (module xyz.etworks.seedgen)." --target "$GITHUB_SHA"

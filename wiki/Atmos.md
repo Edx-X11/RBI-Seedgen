@@ -1,6 +1,6 @@
 # RBI Atmos
 
-Weather for VRChat worlds. Add it from the VCC listing (`https://seeds.etworks.xyz/vpm/index.json`), then use **EDX Assets > Atmos**.
+Weather for VRChat worlds. Add it from the VCC listing (`https://seeds.etworks.xyz/vpm.json`), then use **EDX Assets > Atmos**.
 
 ## The weathers
 

@@ -75,15 +75,19 @@ byte[] nbt = Export.write(Export.Format.NBT, List.of(new Export.Entry(seed, "Gla
 
 ## In VRChat
 
-Three packages for VRChat worlds, built from [`vrchat/`](vrchat) and listed for the VRChat Creator Companion at `https://seeds.etworks.xyz/vpm.json`:
+Seven packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the VRChat Creator Companion from `https://seeds.etworks.xyz/vpm.json` (or [click to add](vcc://vpm/addRepo?url=https%3A%2F%2Fseeds.etworks.xyz%2Fvpm.json)), then find them under **EDX Assets** in Unity:
 
 | Package | What it is |
 | --- | --- |
 | **RBI Seed Board** | Today's seed (the same as the site and API), phrase, random and typed seeds, UUIDs and codes, and a synced Share button. |
-| **E_DX Udon Core** | For your own UdonSharp scripts (`using RBI.Core;`): SHA-256, daily seeds every player shares with no networking, SplitMix64 random, Perlin noise, UUIDs and short codes, the RBI Persistence Data Broker (saved worlds), listener events, the E_DX Rose UI shader and an editor UI kit. |
+| **E_DX Udon Core** | For your own UdonSharp scripts (`using RBI.Core;`): SHA-256, daily seeds every player shares with no networking, SplitMix64 random, Perlin noise, UUIDs and short codes, the RBI Persistence Data Broker, the **RBI Wallet** (BaaBucks), listener events, the Rose UI shader and an editor UI kit. |
 | **E_DX Studio** | Toon, Glass, Water and Vape shaders, EDX Matcap Gen, EDX Normal Map Maker, and EDX Color Setter, a synced paint tool. |
+| **RBI Atmos** | Weather: eight weathers fading into each other, Minecraft-style rain and snow, lightning and thunder, wet ground, indoor zones, synced or on a shared daily schedule. |
+| **RBI BaaBucks** | Baa Drinks with the sloshing RBI Liquid shader, a vending machine, the Baa Gacha (pity, duplicates, collection), a caps stash, shop items and daily streaks. |
+| **RBI World Kit** | 27 world pieces grown from Maddie's cosy world: doors, Welcome Guide, Night Mode, guestbook, mirrors, tip jar, supporters board, lamps, moods, seats, stage voice, clocks and more. |
+| **RBI World Tools** | Editor only: LOD generator and fixer, room builder, light probe grid, texture canvas. |
 
-Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy and this repository's `spec/` files, along with a check for C# that UdonSharp can't compile. See the wiki: [Seed Board](https://github.com/Edx-X11/seedgen/wiki/Seed-Board), [Udon Core](https://github.com/Edx-X11/seedgen/wiki/Udon-Core), [Studio](https://github.com/Edx-X11/seedgen/wiki/Studio).
+Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy, .NET's calendar and this repository's `spec/` files (over 130,000 checks), along with a check for C# that UdonSharp can't compile. A new package version is released on GitHub automatically when it reaches `main`. Read more in the [wiki](https://github.com/Edx-X11/seedgen/wiki).
 
 ## Project layout
 
@@ -95,6 +99,10 @@ spec/                                 shared test files and the phrase word list
 tools/build-api.js                    builds the seed of the day API
 build.sh                              build and test with just a JDK
 ```
+
+## Releases
+
+Releases happen on their own when a new version reaches `main`. Bumping `VERSION` publishes `seedgen-<version>.jar`. Bumping a VRChat package's version (with its CHANGELOG entry) publishes that package's VCC zip and .unitypackage. Both appear on the [Releases page](https://github.com/Edx-X11/seedgen/releases).
 
 ## Licence
 
