@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the world tools' plain C# rules (the same files Unity and UdonSharp compile) as an ordinary .NET
+       program and checks them against the reference answers. Run from the repository root: dotnet run, project vrchat/tests, with the root folder as its argument. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="UnityStub.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Studio/Editor/StudioMath.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Studio/Runtime/ColorRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXNoise.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXHash.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXDaily.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXRandom.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXId.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Persistence/RBIStateCodec.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Atmos/Runtime/WeatherRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/World Tools/Editor/LodRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/BaaBucks/Runtime/BaaBucksRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/BaaBucks/Runtime/GachaRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedWords.cs" />
+  </ItemGroup>
+</Project>

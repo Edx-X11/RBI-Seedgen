@@ -1,0 +1,42 @@
+# Text typed in Minecraft's seed box, and the seed it makes. Escapes: \s space, \t tab, \n new line, \uXXXX that character. "random" means Minecraft picks one.
+hello	99162322
+glacier	108181935
+Glacier	1772835215
+0	0
+42	42
+\s42\s	42
++7	7
+-1	-1
+9223372036854775807	9223372036854775807
+-9223372036854775808	-9223372036854775808
+9223372036854775808	-1773151197
+-9223372036854775809	1304595159
+12a	48736
+1e5	50273
+0x10	1546855
+3.14	1565118
+--5	44693
++	43
+-	45
+	random
+\s\s	random
+\t	random
+misty quiet harbor	-288089476
+RBIndustries	-1002832564
+Māddie	-1850099216
+雪	38634
+🐑 baa	470825302
+a\sb	94307
+007	7
+-0	0
+１２３	123
+٤٢	42
+-१२	-12
+𝟏𝟐	1705735669
+٩٢٢٣٣٧٢٠٣٦٨٥٤٧٧٥٨٠٨	1551739987
+Rainy City	-1810200186
+\u00a05	5013
+\u20035	5
+\u30005\u3000	5
+\ufeff7	2023704
+line\nbreak	2001647657

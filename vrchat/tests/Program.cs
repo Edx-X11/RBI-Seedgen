@@ -1,0 +1,632 @@
+// Tests for E_DX Udon Core and the RBI Seed Board's rules, run as plain .NET in CI.
+// The answers come from Python's hashlib and an independent SplitMix64 (tests/make_vectors.py), and from the
+// spec/ files that RBI Seedgen's Java library and website are tested against.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using RBI.Core;
+using RBI.Seeds;
+using RBI.Studio;
+
+internal static class Program
+{
+    private static int _checks, _failures;
+    private static string _root;
+
+    private static int Main(string[] args)
+    {
+        _root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
+        Run("SHA-256 and UTF-8 match Python's hashlib", Sha256);
+        Run("SplitMix64 matches an independent Python version", SplitMix);
+        Run("Daily seeds and numbers match Python", Daily);
+        Run("Seed of the day matches spec/daily-vectors.tsv (Java and the website)", SeedOfTheDay);
+        Run("Text seeds match spec/text-vectors.tsv (Minecraft's own rule)", TextSeeds);
+        Run("Dates, keys and byte reading", Helpers);
+        Run("Phrases use the website's words", Phrases);
+        Run("Shuffles and streams", Shuffles);
+        Run("UUIDs and short codes match Python's uuid module and RFC 9562", Ids);
+        Run("Perlin noise matches Perlin's reference code", Noise);
+        Run("Studio: normal maps and blur match numpy", Normals);
+        Run("Studio: matcaps, toon steps and colours", Studio);
+        Run("Persistence: the save format matches Python and reads back", Saves);
+        Run("Atmos: weather amounts, blends and the daily schedule", Weather);
+        Run("World Tools: LOD simplification and switch heights", Lods);
+        Run("BaaBucks: streaks, bonuses, sips and caps (dates checked against .NET)", BaaBucks);
+        Run("Baa Gacha: odds, pity, prizes, refunds and the collection", Gacha);
+        Console.WriteLine();
+        Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
+        return _failures == 0 ? 0 : 1;
+    }
+
+    private static void Run(string name, Action test)
+    {
+        int before = _checks, failedBefore = _failures;
+        try { test(); }
+        catch (Exception e) { Fail("crashed: " + e); }
+        Console.WriteLine($"{(_failures == failedBefore ? "ok  " : "FAIL")} {name} ({_checks - before} checks)");
+    }
+
+    private static void Check(bool ok, string what)
+    {
+        _checks++;
+        if (!ok) Fail(what);
+    }
+
+    private static void Equal<T>(T want, T got, string what)
+    {
+        Check(EqualityComparer<T>.Default.Equals(want, got), $"{what}: wanted {want}, got {got}");
+    }
+
+    private static void Fail(string what)
+    {
+        _failures++;
+        if (_failures <= 40) Console.WriteLine("  " + what);
+    }
+
+    private static IEnumerable<string[]> Rows(string path)
+    {
+        foreach (string line in File.ReadAllLines(Path.Combine(_root, path), Encoding.UTF8))
+            if (line.Length > 0 && !line.StartsWith("#")) yield return line.Split('\t');
+    }
+
+    private static string Unescape(string s)
+    {
+        if (s == "\\e") return "";
+        var sb = new StringBuilder();
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] != '\\' || i + 1 >= s.Length) { sb.Append(s[i]); continue; }
+            char c = s[++i];
+            if (c == 's') sb.Append(' ');
+            else if (c == 't') sb.Append('\t');
+            else if (c == 'n') sb.Append('\n');
+            else if (c == 'u') { sb.Append((char)Convert.ToInt32(s.Substring(i + 1, 4), 16)); i += 4; }
+            else sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
+    private static string Hex(byte[] b) => string.Concat(b.Select(x => x.ToString("x2")));
+
+    // ---------------------------------------------------------------- tests
+
+    private static void Sha256()
+    {
+        foreach (var r in Rows("vrchat/tests/vectors/sha256.tsv"))
+        {
+            string text = Unescape(r[0]);
+            Equal(r[1], Hex(EDXHash.Utf8(text)), "UTF-8 of " + r[0]);
+            Equal(r[2], EDXHash.ToHex(EDXHash.Sha256Text(text)), "SHA-256 of " + r[0]);
+        }
+        // and against .NET's own SHA-256 for every length from 0 to 300 bytes
+        var rng = new Random(1836);
+        using var sha = System.Security.Cryptography.SHA256.Create();
+        for (int n = 0; n <= 300; n++)
+        {
+            var bytes = new byte[n];
+            rng.NextBytes(bytes);
+            Equal(Hex(sha.ComputeHash(bytes)), EDXHash.ToHex(EDXHash.Sha256(bytes)), "SHA-256 of " + n + " random bytes");
+        }
+        Equal("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", EDXHash.ToHex(EDXHash.Sha256(null)), "SHA-256 of null");
+        Equal("efbfbd", Hex(EDXHash.Utf8("\uD800")), "a lone surrogate becomes U+FFFD");
+    }
+
+    private static void SplitMix()
+    {
+        foreach (var r in Rows("vrchat/tests/vectors/splitmix.tsv"))
+        {
+            long state = long.Parse(r[0], CultureInfo.InvariantCulture);
+            for (int i = 0; i < 4; i++) Equal(long.Parse(r[1 + i], CultureInfo.InvariantCulture), EDXRandom.Next(ref state), $"Next #{i + 1} from {r[0]}");
+            for (int i = 0; i < 4; i++) Equal(int.Parse(r[5 + i], CultureInfo.InvariantCulture), EDXRandom.Range(ref state, 0, 100), $"Range(0,100) #{i + 1} from {r[0]}");
+            for (int i = 0; i < 2; i++) Equal(int.Parse(r[9 + i], CultureInfo.InvariantCulture), EDXRandom.Range(ref state, -5, 5), $"Range(-5,5) #{i + 1} from {r[0]}");
+            for (int i = 0; i < 2; i++)
+            {
+                double want = double.Parse(r[11 + i], CultureInfo.InvariantCulture);
+                float got = EDXRandom.Value(ref state);
+                Check(Math.Abs(want - got) < 1e-6 && got >= 0f && got < 1f, $"Value #{i + 1} from {r[0]}: wanted {want}, got {got}");
+            }
+        }
+        long s = 7;
+        Equal(3, EDXRandom.Range(ref s, 3, 3), "Range with max <= min gives min");
+        Equal(0L, EDXRandom.ShiftRight(-1L, 64), "ShiftRight by 64");
+        Equal(1L, EDXRandom.ShiftRight(long.MinValue, 63), "ShiftRight brings in zeros");
+        Equal(long.MaxValue, EDXRandom.ShiftRight(-1L, 1), "ShiftRight(-1, 1)");
+        for (int i = 0; i < 10000; i++)
+        {
+            int v = EDXRandom.Range(ref s, -3, 4);
+            Check(v >= -3 && v < 4, "Range(-3, 4) in range: " + v);
+            float f = EDXRandom.RangeFloat(ref s, 2f, 5f);
+            Check(f >= 2f && f <= 5f, "RangeFloat in range: " + f);
+        }
+    }
+
+    private static void Daily()
+    {
+        foreach (var r in Rows("vrchat/tests/vectors/daily.tsv"))
+        {
+            var d = DateTime.ParseExact(r[1], "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            Equal(long.Parse(r[2], CultureInfo.InvariantCulture), EDXDaily.Seed(r[0], d.Year, d.Month, d.Day), "Seed " + r[0] + " " + r[1]);
+            Equal(uint.Parse(r[3], CultureInfo.InvariantCulture), EDXDaily.Seed32(r[0], d.Year, d.Month, d.Day), "Seed32 " + r[0] + " " + r[1]);
+            Equal(int.Parse(r[4], CultureInfo.InvariantCulture), EDXDaily.Number(r[0], d.Year, d.Month, d.Day, 1, 100), "Number 1-100 " + r[0] + " " + r[1]);
+            Equal(int.Parse(r[5], CultureInfo.InvariantCulture), EDXDaily.Number(r[0], d.Year, d.Month, d.Day, 1, 6), "Number 1-6 " + r[0] + " " + r[1]);
+            Equal(long.Parse(r[2], CultureInfo.InvariantCulture), EDXDaily.SeedForKey(r[0], EDXDaily.DateKey(d.Year, d.Month, d.Day)), "SeedForKey " + r[1]);
+        }
+        Equal(5, EDXDaily.Number("x", 2026, 1, 1, 5, 4), "Number with high < low gives low");
+    }
+
+    private static void SeedOfTheDay()
+    {
+        int n = 0;
+        foreach (var r in Rows("spec/daily-vectors.tsv"))
+        {
+            var d = DateTime.ParseExact(r[0], "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            Equal(long.Parse(r[1], CultureInfo.InvariantCulture), SeedRules.Daily(d.Year, d.Month, d.Day), "seed of the day " + r[0]);
+            n++;
+        }
+        Check(n >= 5, "spec/daily-vectors.tsv has rows");
+    }
+
+    private static void TextSeeds()
+    {
+        int n = 0;
+        foreach (var r in Rows("spec/text-vectors.tsv"))
+        {
+            string text = Unescape(r[0] == "" ? "\\e" : r[0]);
+            bool has;
+            long seed = SeedRules.FromText(text, out has);
+            if (r[1] == "random") Check(!has, "no seed for " + r[0]);
+            else
+            {
+                Check(has, "a seed for " + r[0]);
+                Equal(long.Parse(r[1], CultureInfo.InvariantCulture), seed, "seed for " + r[0]);
+            }
+            n++;
+        }
+        Check(n >= 30, "spec/text-vectors.tsv has rows");
+        Equal(" x ", SeedRules.JavaStrip(" \t x \n"), "strip keeps no-break spaces, like Java");
+        Equal(99162322, SeedRules.JavaHash("hello"), "hashCode of hello");
+        Check(SeedRules.IsNumeric(" -42 ") && !SeedRules.IsNumeric("4 2") && !SeedRules.IsNumeric(""), "IsNumeric");
+        bool ok;
+        Equal(long.MinValue, SeedRules.ParseJavaLong("-9223372036854775808", out ok), "parse the smallest long");
+        Check(ok, "the smallest long parses");
+        SeedRules.ParseJavaLong("9223372036854775808", out ok);
+        Check(!ok, "one past the largest long doesn't parse");
+        SeedRules.ParseJavaLong("+", out ok);
+        Check(!ok, "a lone sign doesn't parse");
+    }
+
+    private static void Helpers()
+    {
+        Equal("0007-03-09", EDXDaily.IsoDate(7, 3, 9), "IsoDate pads");
+        Equal(20261214, EDXDaily.DateKey(2026, 12, 14), "DateKey");
+        var b = new byte[] { 0x80, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff };
+        Equal(long.MinValue, EDXHash.ReadLong(b, 0), "ReadLong of 0x80 00..");
+        Equal(uint.MaxValue, EDXHash.ReadUInt(b, 8), "ReadUInt of ff ff ff ff");
+        Equal(-1L, EDXHash.ReadLong(new byte[] { 255, 255, 255, 255, 255, 255, 255, 255 }, 0), "ReadLong of all ff");
+    }
+
+    private static void Phrases()
+    {
+        var adjectives = SeedWords.Adjectives();
+        var nouns = SeedWords.Nouns();
+        var lines = File.ReadAllLines(Path.Combine(_root, "spec/words.txt")).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#")).ToList();
+        int split = lines.IndexOf("[nouns]");
+        Check(lines[0] == "[adjectives]" && split > 0, "words.txt has both lists");
+        Check(adjectives.SequenceEqual(lines.Skip(1).Take(split - 1)), "SeedWords.Adjectives() is spec/words.txt's list (run vrchat/make_words.py)");
+        Check(nouns.SequenceEqual(lines.Skip(split + 1)), "SeedWords.Nouns() is spec/words.txt's list (run vrchat/make_words.py)");
+        long state = 1836;
+        var seen = new HashSet<string>();
+        for (int i = 0; i < 3000; i++)
+        {
+            string p = SeedRules.Phrase(ref state, adjectives, nouns);
+            var w = p.Split(' ');
+            Check(w.Length == 3 && w[0] != w[1] && adjectives.Contains(w[0]) && adjectives.Contains(w[1]) && nouns.Contains(w[2]), "phrase " + p);
+            seen.Add(p);
+        }
+        Check(seen.Count > 2900, "phrases vary: " + seen.Count + " different in 3000");
+        Equal("", SeedRules.Phrase(ref state, new[] { "one" }, nouns), "no phrase from one adjective");
+    }
+
+    private static void Shuffles()
+    {
+        long a = 99, b = 99;
+        var x = EDXRandom.Order(ref a, 50);
+        var y = EDXRandom.Order(ref b, 50);
+        Check(x.SequenceEqual(y), "same seed, same order");
+        Check(x.OrderBy(v => v).SequenceEqual(Enumerable.Range(0, 50)), "Order is a permutation");
+        Check(!x.SequenceEqual(Enumerable.Range(0, 50)), "Order isn't the identity");
+        Check(EDXRandom.Order(ref a, 0).Length == 0 && EDXRandom.Order(ref a, -3).Length == 0, "empty orders");
+        EDXRandom.Shuffle(ref a, null);
+        Check(EDXRandom.Derive(5, 1) != EDXRandom.Derive(5, 2), "streams differ");
+        Check(EDXRandom.Derive(5, 1) == EDXRandom.Derive(5, 1), "streams repeat");
+        // every position equally likely, roughly
+        var counts = new int[5];
+        long s = 3;
+        for (int i = 0; i < 50000; i++) counts[EDXRandom.Order(ref s, 5)[0]]++;
+        Check(counts.All(c => c > 9000 && c < 11000), "Order is fair: " + string.Join(",", counts));
+    }
+
+    private static void Ids()
+    {
+        foreach (var r in Rows("vrchat/tests/vectors/ids.tsv"))
+        {
+            switch (r[0])
+            {
+                case "namespace":
+                    Equal(r[3], EDXId.NameUuidIn(r[1], r[2]), "NameUuidIn " + r[2]);
+                    break;
+                case "name":
+                    string id = EDXId.NameUuid(Unescape(r[1]), Unescape(r[2]));
+                    Equal(r[3], id, "NameUuid " + r[1] + "/" + r[2]);
+                    Equal(8, EDXId.Version(id), "version of a name UUID");
+                    break;
+                case "v4":
+                    long state = long.Parse(r[1], CultureInfo.InvariantCulture);
+                    Equal(r[2], EDXId.NewUuid(ref state), "NewUuid #1 from " + r[1]);
+                    Equal(r[3], EDXId.NewUuid(ref state), "NewUuid #2 from " + r[1]);
+                    Equal(4, EDXId.Version(r[2]), "version of a random UUID");
+                    break;
+                case "code":
+                    long s = long.Parse(r[1], CultureInfo.InvariantCulture);
+                    int n = int.Parse(r[2], CultureInfo.InvariantCulture);
+                    Equal(Unescape(r[3]), EDXId.ShortCode(ref s, n), "ShortCode #1 from " + r[1]);
+                    Equal(Unescape(r[4]), EDXId.ShortCode(ref s, n), "ShortCode #2 from " + r[1]);
+                    break;
+                case "daily":
+                    var d = DateTime.ParseExact(r[2], "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    Equal(r[4], EDXId.DailyCode(r[1], d.Year, d.Month, d.Day, int.Parse(r[3], CultureInfo.InvariantCulture)), "DailyCode " + r[1]);
+                    break;
+                default:
+                    Fail("unknown row " + r[0]);
+                    break;
+            }
+        }
+        // ParseUuid agrees with .NET's Guid parser on random UUIDs, and turns down near misses
+        var rng = new Random(7);
+        long st = 5;
+        for (int i = 0; i < 500; i++)
+        {
+            string u = EDXId.NewUuid(ref st);
+            Check(Guid.TryParseExact(u, "D", out _), "a well-formed UUID: " + u);
+            Check(EDXId.IsUuid(u) && EDXId.IsUuid(u.ToUpperInvariant()), "IsUuid " + u);
+            int at = rng.Next(36);
+            string broken = u.Substring(0, at) + (u[at] == '-' ? 'a' : (at == 8 || at == 13 || at == 18 || at == 23 ? 'a' : 'g')) + u.Substring(at + 1);
+            Check(!EDXId.IsUuid(broken), "not a UUID: " + broken);
+        }
+        Check(!EDXId.IsUuid(null) && !EDXId.IsUuid("") && !EDXId.IsUuid(Guid.NewGuid().ToString("N")), "IsUuid turns down other forms");
+        Equal("", EDXId.NameUuidIn("not a uuid", "x"), "NameUuidIn with a bad namespace");
+        Equal("K7MQ2XDA", EDXId.NormalizeCode(" k7mq-2xda "), "NormalizeCode");
+        Equal("0111", EDXId.NormalizeCode("oIiL"), "NormalizeCode reads O as 0, I and L as 1");
+        Equal("", EDXId.NormalizeCode("ABCU"), "U isn't a Crockford character");
+        Check(EDXId.SameCode("k7mq 2xda", "K7MQ-2XDA") && !EDXId.SameCode("", ""), "SameCode");
+        long c = 11;
+        var codes = new HashSet<string>();
+        for (int i = 0; i < 2000; i++)
+        {
+            string code = EDXId.ShortCode(ref c, 8);
+            Check(code.Length == 9 && code[4] == '-' && EDXId.NormalizeCode(code).Length == 8, "code shape " + code);
+            codes.Add(code);
+        }
+        Check(codes.Count == 2000, "2000 codes, all different");
+    }
+
+    private static void Noise()
+    {
+        int[] perlin = EDXNoise.Table();
+        Check(Math.Abs(EDXNoise.Perlin(perlin, 3.14f, 42f, 7f) - 0.136919958784) < 2e-5, "Perlin(3.14, 42, 7) is the reference 0.13692: " + EDXNoise.Perlin(perlin, 3.14f, 42f, 7f));
+        var tables = new System.Collections.Generic.Dictionary<string, int[]> { { "perlin", perlin }, { "1836", EDXNoise.SeededTable(1836) }, { "-42", EDXNoise.SeededTable(-42) } };
+        foreach (var r in Rows("vrchat/tests/vectors/noise.tsv"))
+        {
+            int[] t = tables[r[0]];
+            float x = float.Parse(r[1], CultureInfo.InvariantCulture), y = float.Parse(r[2], CultureInfo.InvariantCulture), z = float.Parse(r[3], CultureInfo.InvariantCulture);
+            double want = double.Parse(r[4], CultureInfo.InvariantCulture), wantFbm = double.Parse(r[5], CultureInfo.InvariantCulture);
+            float got = EDXNoise.Perlin(t, x, y, z), fbm = EDXNoise.Fbm(t, x, y, z, 4, 2f, 0.5f);
+            // floats carry about 7 digits, so far from the origin the C# answers differ from Python's doubles a little
+            Check(Math.Abs(want - got) < 6e-4, $"Perlin {r[0]} at {x},{y},{z}: wanted {want}, got {got}");
+            Check(Math.Abs(wantFbm - fbm) < 4e-3, $"Fbm {r[0]} at {x},{y},{z}: wanted {wantFbm}, got {fbm}");
+        }
+        var rng = new Random(3);
+        for (int i = 0; i < 20000; i++)
+        {
+            float x = (float)(rng.NextDouble() * 200 - 100), y = (float)(rng.NextDouble() * 200 - 100), z = (float)(rng.NextDouble() * 200 - 100);
+            float n = EDXNoise.Perlin(perlin, x, y, z);
+            Check(n >= -1.05f && n <= 1.05f, "Perlin stays near -1 to 1: " + n);
+            float u = EDXNoise.Noise01(perlin, x, y, z);
+            Check(u >= 0f && u <= 1f, "Noise01 stays in 0 to 1: " + u);
+            float step = Math.Abs(EDXNoise.Perlin(perlin, x + 0.001f, y, z) - n);
+            Check(step < 0.02f, $"Perlin is smooth: a step of 0.001 moved it {step}");
+            if (i < 500) Equal(0f, EDXNoise.Perlin(perlin, (int)x, (int)y, (int)z), "zero on whole-number points");
+        }
+        Check(!EDXNoise.SeededTable(1).SequenceEqual(EDXNoise.SeededTable(2)), "different seeds, different tables");
+        Check(EDXNoise.SeededTable(5).Take(256).OrderBy(v => v).SequenceEqual(Enumerable.Range(0, 256)), "a seeded table is a permutation");
+        Equal(0f, EDXNoise.Fbm(perlin, 1.5f, 2.5f, 3.5f, 0, 2f, 0.5f), "no octaves, no noise");
+    }
+
+    private static float[] Floats(string list) => list.Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+
+    private static void Normals()
+    {
+        int n = 0;
+        foreach (var r in Rows("vrchat/tests/vectors/normals.tsv"))
+        {
+            int w = int.Parse(r[0], CultureInfo.InvariantCulture), h = int.Parse(r[1], CultureInfo.InvariantCulture);
+            float strength = float.Parse(r[2], CultureInfo.InvariantCulture);
+            bool wrap = r[3] == "1";
+            int blur = int.Parse(r[4], CultureInfo.InvariantCulture);
+            float[] heights = Floats(r[5]), want = Floats(r[6]);
+            if (blur > 0) heights = StudioMath.Blur(heights, w, h, blur, wrap);
+            float[] got = StudioMath.NormalMap(heights, w, h, strength, wrap);
+            Equal(want.Length, got.Length, "normal map size");
+            float worst = 0f;
+            for (int i = 0; i < want.Length; i++) worst = Math.Max(worst, Math.Abs(want[i] - got[i]));
+            Check(worst < 2e-5f, $"{w}x{h} strength {strength} wrap {wrap} blur {blur}: largest difference {worst}");
+            for (int i = 0; i < got.Length; i += 3)
+            {
+                float x = got[i] * 2 - 1, y = got[i + 1] * 2 - 1, z = got[i + 2] * 2 - 1;
+                Check(Math.Abs(x * x + y * y + z * z - 1f) < 1e-4f && z > 0f, "normals are unit length and face out");
+            }
+            n++;
+        }
+        Check(n == 5, "5 images");
+        // a flat image is flat; a slope up to the right leans the normal left (OpenGL style, red = x)
+        float[] flat = StudioMath.NormalMap(new float[16], 4, 4, 3f, true);
+        Check(flat.All(v => Math.Abs(v - 0.5f) < 1e-6f || Math.Abs(v - 1f) < 1e-6f), "a flat image gives (0.5, 0.5, 1)");
+        float[] ramp = new float[25];
+        for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) ramp[y * 5 + x] = x * 0.1f;
+        float[] lean = StudioMath.NormalMap(ramp, 5, 5, 2f, false);
+        Check(lean[(2 * 5 + 2) * 3] < 0.5f && Math.Abs(lean[(2 * 5 + 2) * 3 + 1] - 0.5f) < 1e-6f, "a slope rising to the right leans left");
+        Check(Math.Abs(StudioMath.Blur(Enumerable.Repeat(0.3f, 30).ToArray(), 6, 5, 2, false).Average() - 0.3f) < 1e-6f, "blurring a flat image changes nothing");
+        Check(Math.Abs(StudioMath.Luminance(1, 1, 1) - 1f) < 1e-6f && StudioMath.Luminance(0, 1, 0) > StudioMath.Luminance(1, 0, 0), "luminance");
+    }
+
+    private static void Studio()
+    {
+        float[] shade = { 0.1f, 0.05f, 0.08f }, lit = { 0.9f, 0.6f, 0.7f }, none = { 0f, 0f, 0f }, front = { 0f, 0f, 1f };
+        float[] centre = StudioMath.MatcapPixel(64, 64, 128, shade, lit, none, none, front, 30f, 3f, 0);
+        Check(Math.Abs(centre[0] - lit[0]) < 0.01f && centre[3] > 0.99f, "lit from the front, the middle is the lit colour");
+        float[] corner = StudioMath.MatcapPixel(0, 0, 128, shade, lit, none, none, front, 30f, 3f, 0);
+        Equal(0f, corner[3], "outside the sphere is see-through");
+        float[] fromLeft = { -1f, 0f, 0f };
+        float[] right = StudioMath.MatcapPixel(124, 64, 128, shade, lit, none, none, fromLeft, 30f, 3f, 0);
+        Check(Math.Abs(right[0] - shade[0]) < 0.01f, "lit from the left, the right edge is the shade colour");
+        float[] toon = StudioMath.MatcapPixel(40, 70, 128, shade, lit, none, none, new float[] { 0.3f, 0.5f, 0.8f }, 30f, 3f, 2);
+        float[] levels = { shade[0], (shade[0] + lit[0]) / 2f, lit[0] };
+        Check(levels.Any(v => Math.Abs(v - toon[0]) < 1e-5f), "toon matcaps use only the band colours: " + toon[0]);
+        Equal(0f, StudioMath.Steps(0.2f, 1), "1 band: dark below the middle");
+        Equal(1f, StudioMath.Steps(0.6f, 1), "1 band: lit above it");
+        Equal(0.5f, StudioMath.Steps(0.5f, 2), "2 bands: the middle step");
+
+        foreach (var r in Rows("vrchat/tests/vectors/colors.tsv"))
+        {
+            float h = float.Parse(r[0], CultureInfo.InvariantCulture), s = float.Parse(r[1], CultureInfo.InvariantCulture), v = float.Parse(r[2], CultureInfo.InvariantCulture);
+            float[] rgb = ColorRules.HsvToRgb(h, s, v);
+            for (int c = 0; c < 3; c++)
+                Check(Math.Abs(rgb[c] - float.Parse(r[3 + c], CultureInfo.InvariantCulture)) < 2e-5f, $"HSV {h},{s},{v} channel {c}");
+            Equal(r[6], ColorRules.ToHex(rgb[0], rgb[1], rgb[2]), "hex of " + r[6]);
+            float[] back = ColorRules.ParseHex(r[6].ToLowerInvariant());
+            Check(back != null && Math.Abs(back[0] - rgb[0]) <= 0.5f / 255f + 1e-6f, "hex round trip " + r[6]);
+        }
+        var pal = ColorRules.Palette();
+        Check(pal.Length == 16 && pal.All(p => ColorRules.ParseHex(p) != null) && pal.Distinct().Count() == 16, "16 different palette colours");
+        Equal("#E7A3AD", pal[0], "the palette starts with E_DX Rose");
+        Check(ColorRules.ParseHex("#fff").All(v => v == 1f) && ColorRules.ParseHex("#ggg") == null && ColorRules.ParseHex("12345") == null && ColorRules.ParseHex(null) == null, "short, bad and missing hex");
+        Check(ColorRules.HsvToRgb(1.25f, 1f, 1f).SequenceEqual(ColorRules.HsvToRgb(0.25f, 1f, 1f)), "hue wraps round");
+        Check(ColorRules.HsvToRgb(-0.75f, 1f, 1f).SequenceEqual(ColorRules.HsvToRgb(0.25f, 1f, 1f)), "negative hue wraps too");
+    }
+
+    private static void Weather()
+    {
+        for (int w = 0; w < RBI.Atmos.WeatherRules.Count; w++)
+        {
+            Check(RBI.Atmos.WeatherRules.Name(w).Length > 0, "weather " + w + " has a name");
+            for (int c = 0; c < RBI.Atmos.WeatherRules.Channels; c++)
+            {
+                float a = RBI.Atmos.WeatherRules.Amount(w, c);
+                Check(a >= 0f && a <= 1f, $"amount {w}/{c} in 0..1");
+                for (int to = 0; to < RBI.Atmos.WeatherRules.Count; to++)
+                {
+                    Check(RBI.Atmos.WeatherRules.Blend(w, to, c, 0f) == a, "a blend starts at its first weather");
+                    Check(Math.Abs(RBI.Atmos.WeatherRules.Blend(w, to, c, 1f) - RBI.Atmos.WeatherRules.Amount(to, c)) < 1e-6, "a blend ends at its second weather");
+                    float mid = RBI.Atmos.WeatherRules.Blend(w, to, c, 0.5f), b = RBI.Atmos.WeatherRules.Amount(to, c);
+                    Check(mid >= Math.Min(a, b) - 1e-6 && mid <= Math.Max(a, b) + 1e-6, "a blend stays between its ends");
+                }
+            }
+        }
+        Check(RBI.Atmos.WeatherRules.Amount(-1, 0) == 0f && RBI.Atmos.WeatherRules.Amount(0, 99) == 0f, "out-of-range amounts are 0");
+        Check(RBI.Atmos.WeatherRules.Amount(RBI.Atmos.WeatherRules.Storm, RBI.Atmos.WeatherRules.Lightning) >= 0.5f, "storms have lightning");
+        Check(RBI.Atmos.WeatherRules.Pick(new[] { 0, 3, 2 }, 0) == 1 && RBI.Atmos.WeatherRules.Pick(new[] { 0, 3, 2 }, 4) == 2, "Pick follows the weights");
+        int snowOutOfSeason = 0, neon = 0, days = 0;
+        var seen = new HashSet<int>();
+        for (int i = 0; i < 730; i++)
+        {
+            var d = new DateTime(2026, 1, 1).AddDays(i);
+            int[] h = RBI.Atmos.WeatherRules.Day("test:weather", d.Year, d.Month, d.Day);
+            int[] again = RBI.Atmos.WeatherRules.Day("test:weather", d.Year, d.Month, d.Day);
+            Check(h.Length == 24 && h.SequenceEqual(again), "a day's schedule is 24 hours and repeats");
+            bool winter = d.Month == 12 || d.Month <= 2;
+            for (int k = 0; k < 24; k++)
+            {
+                Check(h[k] >= 0 && h[k] < RBI.Atmos.WeatherRules.Count, "scheduled weather is valid");
+                if (k % 2 == 1) Check(h[k] == h[k - 1], "weather holds for two hours");
+                if (h[k] == RBI.Atmos.WeatherRules.Snow && !winter && (k == 0 || h[k - 1] != RBI.Atmos.WeatherRules.Snow)) snowOutOfSeason++;
+                if (h[k] == RBI.Atmos.WeatherRules.NeonRain) neon++;
+                seen.Add(h[k]);
+            }
+            days++;
+        }
+        Check(snowOutOfSeason == 0, "no snow starts outside winter: " + snowOutOfSeason);
+        Check(neon == 0, "neon rain is never scheduled (worlds choose it)");
+        Check(seen.Count >= 6, "the schedule uses most weathers: " + seen.Count);
+        Check(!RBI.Atmos.WeatherRules.Day("a", 2026, 6, 1).SequenceEqual(RBI.Atmos.WeatherRules.Day("b", 2026, 6, 1)) ||
+              !RBI.Atmos.WeatherRules.Day("a", 2026, 6, 2).SequenceEqual(RBI.Atmos.WeatherRules.Day("b", 2026, 6, 2)), "schedule names give different weather");
+        for (int i = 0; i <= 10; i++) { float t = RBI.Atmos.WeatherRules.NextLightning(i / 10f); Check(t >= 6f && t <= 20f, "lightning gap " + t); }
+    }
+
+    private static void Lods()
+    {
+        // a wavy grid: n x n quads
+        const int N = 40;
+        var xyz = new List<float>();
+        for (int y = 0; y <= N; y++) for (int x = 0; x <= N; x++) { xyz.Add(x * 0.1f); xyz.Add((float)Math.Sin(x * 0.3) * 0.2f); xyz.Add(y * 0.1f); }
+        var tris = new List<int>();
+        for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+        {
+            int i = y * (N + 1) + x;
+            tris.AddRange(new[] { i, i + N + 1, i + 1, i + 1, i + N + 1, i + N + 2 });
+        }
+        float[] p = xyz.ToArray();
+        int[] t = tris.ToArray();
+        int full = t.Length / 3;
+        int prev = int.MaxValue;
+        foreach (float keep in new[] { 0.5f, 0.2f, 0.05f })
+        {
+            int cells = RBI.WorldTools.LodRules.CellsFor(full, keep);
+            int[] remap; int count;
+            int[] s = RBI.WorldTools.LodRules.Simplify(p, t, cells, out remap, out count);
+            int got = s.Length / 3;
+            Check(got > 0 && got < full, $"keep {keep}: {got} of {full} triangles");
+            Check(got < prev, "less kept, fewer triangles");
+            prev = got;
+            Check(got > full * keep * 0.3 && got < full * keep * 2.5, $"keep {keep} lands near its target ({got})");
+            Check(remap.Length == p.Length / 3 && remap.All(r => r >= 0 && r < count), "every vertex maps to a new one");
+            bool degenerate = false, dup = false;
+            var tri = new HashSet<string>();
+            for (int k = 0; k < s.Length; k += 3)
+            {
+                Check(s[k] < count && s[k + 1] < count && s[k + 2] < count, "indices in range");
+                if (s[k] == s[k + 1] || s[k + 1] == s[k + 2] || s[k] == s[k + 2]) degenerate = true;
+                int a = s[k], b = s[k + 1], c = s[k + 2];
+                int m = Math.Min(a, Math.Min(b, c));
+                string key = m == a ? $"{a},{b},{c}" : m == b ? $"{b},{c},{a}" : $"{c},{a},{b}";
+                if (!tri.Add(key)) dup = true;
+            }
+            Check(!degenerate, "no collapsed triangles");
+            Check(!dup, "no repeated triangles");
+            float[] avg = RBI.WorldTools.LodRules.Average(p, 3, remap, count);
+            bool inside = true;
+            for (int k = 0; k < count; k++)
+                if (avg[k * 3] < -1e-4 || avg[k * 3] > N * 0.1f + 1e-4 || Math.Abs(avg[k * 3 + 1]) > 0.2001f) inside = false;
+            Check(inside, "merged vertices stay inside the mesh's bounds");
+        }
+        int[] r2; int c2;
+        int[] same = RBI.WorldTools.LodRules.Simplify(p, t, 100000, out r2, out c2);
+        Check(same.Length == t.Length && c2 == p.Length / 3, "a fine grid keeps the mesh as it is");
+        Check(RBI.WorldTools.LodRules.CellsFor(10000, 0.5f) > RBI.WorldTools.LodRules.CellsFor(10000, 0.1f), "more kept, more cells");
+        foreach (int levels in new[] { 2, 3, 4, 6 })
+        {
+            float[] h = RBI.WorldTools.LodRules.Heights(levels, 0.5f, 0.015f);
+            Check(h.Length == levels && Math.Abs(h[levels - 1] - 0.015f) < 1e-6, "the last level is the cull height");
+            for (int k = 1; k < levels; k++) Check(h[k] < h[k - 1], $"heights go down ({levels} levels)");
+            Check(h[0] <= 1f, "first height on screen");
+        }
+    }
+
+    private static void BaaBucks()
+    {
+        var start = new DateTime(1999, 12, 25);
+        for (int i = 0; i < 12000; i += 7)
+        {
+            DateTime a = start.AddDays(i), b = start.AddDays(i + (i % 40));
+            int ka = a.Year * 10000 + a.Month * 100 + a.Day, kb = b.Year * 10000 + b.Month * 100 + b.Day;
+            Check(RBI.BaaBucks.BaaBucksRules.DaysBetween(ka, kb) == (int)(b - a).TotalDays, $"days {ka} to {kb}");
+        }
+        Check(RBI.BaaBucks.BaaBucksRules.DaysBetween(20280228, 20280301) == 2 && RBI.BaaBucks.BaaBucksRules.DaysBetween(20261231, 20270101) == 1, "leap day and new year");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(0, 0, 20261214) == 1, "first visit starts a streak");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261213, 4, 20261214) == 5, "next day adds one");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261214, 4, 20261214) == 4, "same day keeps it");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261211, 9, 20261214) == 1, "a missed day starts again");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261231, 2, 20270101) == 3, "streaks cross new year");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261215, 3, 20261214) == 1, "a clock gone backwards starts again");
+        Check(RBI.BaaBucks.BaaBucksRules.BonusDue(0, 20261214) && RBI.BaaBucks.BaaBucksRules.BonusDue(20261213, 20261214) && !RBI.BaaBucks.BaaBucksRules.BonusDue(20261214, 20261214), "bonus once a day");
+        Check(RBI.BaaBucks.BaaBucksRules.DailyBonus(1, 3, 1, 7) == 3 && RBI.BaaBucks.BaaBucksRules.DailyBonus(4, 3, 1, 7) == 6 && RBI.BaaBucks.BaaBucksRules.DailyBonus(30, 3, 1, 7) == 9, "bonus grows to its cap");
+        float f = 1f;
+        int taken = 0;
+        while (f > 0f && taken < 100) { f = RBI.BaaBucks.BaaBucksRules.AfterSip(f, 5); taken++; }
+        Check(taken == 5, "five sips empty a five-sip drink: " + taken);
+        Check(RBI.BaaBucks.BaaBucksRules.SipsLeft(1f, 5) == 5 && RBI.BaaBucks.BaaBucksRules.SipsLeft(0.6f, 5) == 3 && RBI.BaaBucks.BaaBucksRules.SipsLeft(0f, 5) == 0, "sips left");
+        Check(RBI.BaaBucks.BaaBucksRules.Money(1, "BaaBuck", "BaaBucks") == "1 BaaBuck" && RBI.BaaBucks.BaaBucksRules.Money(5, "BaaBuck", "BaaBucks") == "5 BaaBucks", "money words");
+        Check(RBI.BaaBucks.BaaBucksRules.CapsShown(0, 5, 40) == 0 && RBI.BaaBucks.BaaBucksRules.CapsShown(1, 5, 40) == 1 && RBI.BaaBucks.BaaBucksRules.CapsShown(26, 5, 40) == 6 && RBI.BaaBucks.BaaBucksRules.CapsShown(5000, 5, 40) == 40, "caps in the stash");
+    }
+
+    private static void Gacha()
+    {
+        int[] w = { 55, 33, 12 };
+        int[] counts = new int[3];
+        const int N = 100000;
+        for (int i = 0; i < N; i++) counts[RBI.BaaBucks.GachaRules.Tier((i + 0.5f) / N, w, 0, 0, 1)]++;
+        Check(Math.Abs(counts[0] - 55000) < 50 && Math.Abs(counts[1] - 33000) < 50 && Math.Abs(counts[2] - 12000) < 50, $"tier odds follow the weights ({counts[0]}/{counts[1]}/{counts[2]})");
+        Check(RBI.BaaBucks.GachaRules.Tier(0f, w, 9, 10, 1) == 1, "pity lifts a common to rare on the tenth spin");
+        Check(RBI.BaaBucks.GachaRules.Tier(0.99f, w, 9, 10, 1) == 2, "pity never lowers an ultra-rare");
+        Check(RBI.BaaBucks.GachaRules.Tier(0f, w, 3, 10, 1) == 0, "no pity before its time");
+        Check(RBI.BaaBucks.GachaRules.Tier(0f, w, 50, 0, 1) == 0, "pity off when pityAt is 0");
+        Check(RBI.BaaBucks.GachaRules.NextPity(4, 0, 1) == 5 && RBI.BaaBucks.GachaRules.NextPity(4, 1, 1) == 0 && RBI.BaaBucks.GachaRules.NextPity(4, 2, 1) == 0, "pity counts and resets");
+        // the longest run without a rare, with pity at 10, is 9
+        var rng = new Random(3);
+        int run = 0, longest = 0, pity = 0;
+        for (int i = 0; i < 50000; i++)
+        {
+            int t = RBI.BaaBucks.GachaRules.Tier((float)rng.NextDouble(), w, pity, 10, 1);
+            pity = RBI.BaaBucks.GachaRules.NextPity(pity, t, 1);
+            run = t >= 1 ? 0 : run + 1;
+            longest = Math.Max(longest, run);
+        }
+        Check(longest == 9, "never more than 9 spins without a rare: " + longest);
+        int[] tiers = { 0, 0, 1, 2, 0, 1 };
+        var seen = new HashSet<int>();
+        for (int i = 0; i < 1000; i++)
+        {
+            int p = RBI.BaaBucks.GachaRules.Prize(i / 1000f, tiers, 1);
+            Check(p == 2 || p == 5, "a rare roll gives a rare prize");
+            seen.Add(p);
+        }
+        Check(seen.Count == 2, "every rare prize can come up");
+        Check(RBI.BaaBucks.GachaRules.Prize(0.5f, new[] { 0, 0 }, 2) >= 0, "a missing tier falls back to a lower one");
+        Check(RBI.BaaBucks.GachaRules.Prize(0.5f, new int[0], 0) == -1, "no prizes, no prize");
+        Check(RBI.BaaBucks.GachaRules.Prize(0.99999f, tiers, 0) == 4, "the top of the roll picks the last prize in the tier");
+        int mask = 0;
+        for (int i = 0; i < 12; i++) { Check(!RBI.BaaBucks.GachaRules.Complete(mask, 12), "not complete yet"); mask = RBI.BaaBucks.GachaRules.With(mask, i); }
+        Check(RBI.BaaBucks.GachaRules.Complete(mask, 12) && RBI.BaaBucks.GachaRules.Count(mask, 12) == 12, "twelve of twelve is complete");
+        Check(RBI.BaaBucks.GachaRules.With(0, 31) == 0 && !RBI.BaaBucks.GachaRules.Has(-1, 31), "prize 32 doesn't fit and is ignored");
+        Check(RBI.BaaBucks.GachaRules.DuplicateRefund(2, new[] { 1, 2, 9 }, 5) == 5 && RBI.BaaBucks.GachaRules.DuplicateRefund(0, new[] { 1, 2, 4 }, 5) == 1 && RBI.BaaBucks.GachaRules.DuplicateRefund(7, new[] { 1 }, 5) == 0, "refunds by tier, capped at the spin cost");
+    }
+
+    private static void Saves()
+    {
+        int rows = 0;
+        foreach (var r in Rows("vrchat/tests/vectors/saves.tsv"))
+        {
+            string[] keys = r[0] == "\\e" ? new string[0] : Unescape(r[0]).Split('|');
+            // "\\e" is an empty field: no values, or one empty value when there's one key
+            string[] values = r[1] == "\\e" ? (keys.Length == 1 ? new[] { "" } : new string[0]) : Unescape(r[1]).Split('|');
+            Equal(keys.Length, values.Length, "as many values as keys");
+            string want = Unescape(r[2]);
+            Equal(want, RBIStateCodec.Encode(keys, values, keys.Length), "save text for " + r[0]);
+            int n = RBIStateCodec.Count(want);
+            Equal(keys.Length, n, "entry count");
+            string[] k2 = new string[n], v2 = new string[n];
+            Equal(n, RBIStateCodec.Decode(want, k2, v2), "entries read");
+            Check(k2.SequenceEqual(keys) && v2.SequenceEqual(values), "keys and values read back for " + r[0]);
+            for (int i = 0; i < n; i++) Equal(values[Array.IndexOf(keys, keys[i])], RBIStateCodec.Find(want, keys[i], "?"), "Find " + keys[i] + " (the first one, if a key is there twice)");
+            rows++;
+        }
+        Equal(120, rows, "save rows");
+        Equal("fallback", RBIStateCodec.Find("not a save", "x", "fallback"), "a broken save finds nothing");
+        Equal(0, RBIStateCodec.Count(null), "no save");
+        Equal("rbi1", RBIStateCodec.Encode(new[] { "", null }, new[] { "a", "b" }, 2), "entries without keys are left out");
+        Check(RBIStateCodec.ParseInts("12,-5,x,7", 5).SequenceEqual(new[] { 12, -5, 0, 7, 0 }), "ParseInts copes with junk and missing numbers");
+        var rng = new Random(4);
+        for (int i = 0; i < 2000; i++)
+        {
+            float px = (float)(rng.NextDouble() * 2000 - 1000), py = (float)(rng.NextDouble() * 200 - 100), pz = (float)(rng.NextDouble() * 2000 - 1000);
+            var q = System.Numerics.Quaternion.Normalize(new System.Numerics.Quaternion((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f));
+            string pose = RBIStateCodec.Pose(px, py, pz, q.X, q.Y, q.Z, q.W);
+            Check(!pose.Contains(".") && pose.Split(',').Length == 7, "a pose is 7 whole numbers: " + pose);
+            float[] back = RBIStateCodec.ParsePose(pose);
+            Check(Math.Abs(back[0] - px) < 0.0011f && Math.Abs(back[1] - py) < 0.0011f && Math.Abs(back[2] - pz) < 0.0011f, "position back to the millimetre");
+            Check(Math.Abs(back[3] - q.X) < 0.0002f && Math.Abs(back[6] - q.W) < 0.0002f, "rotation back closely");
+        }
+    }
+}

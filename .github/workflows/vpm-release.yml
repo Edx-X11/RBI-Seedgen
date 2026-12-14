@@ -1,0 +1,55 @@
+name: Release VRChat packages
+
+# When a package's version in vrchat/vpm/<package>/package.json reaches main without a release yet, this builds it and
+# publishes a GitHub release tagged <package>-<version>, with the VCC zip, the .unitypackage and the changelog entry.
+# Nothing to do by hand: bump the version and its CHANGELOG.md entry in a pull request, merge, and it's out.
+on:
+  push:
+    branches: [main]
+    paths: ['vrchat/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build the packages
+        run: python3 vrchat/build.py all
+      - name: Release each new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          tool = json.load(open("vrchat/tool.json"))
+          for p in tool["packages"]:
+              name = p["name"]
+              meta = json.load(open(f"vrchat/vpm/{name}/package.json"))
+              version = meta["version"]
+              tag = f"{name}-{version}"
+              if subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"], capture_output=True).returncode == 0:
+                  print(f"{tag}: already released")
+                  continue
+              notes = ""
+              log = f"vrchat/vpm/{name}/CHANGELOG.md"
+              if os.path.exists(log):
+                  text = open(log, encoding="utf-8").read()
+                  m = re.search(r"^## " + re.escape(version) + r"\b.*?$(.*?)(?=^## |\Z)", text, re.S | re.M)
+                  if m: notes = m.group(1).strip()
+              notes = (notes or "See the changelog.") + f"\n\nAdd it in the VRChat Creator Companion: `{tool['pages']}/vpm.json`"
+              files = [f"dist/vpm/{name}-{version}.zip"]
+              if p.get("unitypackage"): files.append(f"dist/{p['unitypackage']}")
+              files = [f for f in files if os.path.exists(f)]
+              subprocess.run(["gh", "release", "create", tag, *files, "--title", f"{meta['displayName']} {version}",
+                              "--notes", notes, "--target", os.environ["GITHUB_SHA"]], check=True)
+              print(f"{tag}: released")
+          PY

@@ -1,0 +1,15 @@
+{
+  "name": "com.edx-x11.atmos",
+  "displayName": "RBI Atmos",
+  "version": "1.0.0",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.atmos-1.0.0.zip",
+  "unity": "2022.3",
+  "description": "Weather for VRChat worlds by E_DX: clear, cloudy, drizzle, rain, storm with lightning and thunder, fog, snow and neon rain, fading from one to the next. Minecraft-style rain and snow around each player, wet ground with puddles and ripples, snow that settles, indoor zones that keep rooms dry, sounds made from scratch, and a panel to pick the weather (synced) or a daily schedule shared by every instance. Find it under EDX Assets > Atmos.",
+  "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
+  "license": "MIT",
+  "licensesUrl": "https://github.com/Edx-X11/seedgen/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Edx-X11/seedgen/wiki/Atmos",
+  "changelogUrl": "https://github.com/Edx-X11/seedgen/blob/main/vrchat/vpm/com.edx-x11.atmos/CHANGELOG.md",
+  "keywords": ["vrchat", "udon", "udonsharp", "weather", "rain", "snow", "storm", "lightning", "fog", "shader"],
+  "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4", "com.edx-x11.udoncore": ">=1.0.0" }
+}
