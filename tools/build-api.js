@@ -22,7 +22,7 @@ const S = require('../site/static/seedgen.js');
   fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({
     name: 'RBI Seedgen seed of the day', today: `${base}/today.json`, daily: `${base}/daily/{YYYY-MM-DD}.json`,
     from: first, to: last, rule: 'First 8 bytes of SHA-256("' + S.DAILY_PREFIX + '" + date), big-endian, as a signed 64-bit number.',
-    source: 'https://github.com/Edx-X11/seedgen',
+    source: 'https://github.com/Edx-X11/RBI-Seedgen',
   }, null, 2) + '\n');
   console.log(`API for ${first} to ${last}, today ${today}: ${t.seed}`);
 })();

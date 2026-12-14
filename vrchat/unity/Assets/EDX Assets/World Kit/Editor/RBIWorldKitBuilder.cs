@@ -469,7 +469,7 @@ namespace RBI.WorldKit
         }
 
         [MenuItem(Menu + "Help and Source (GitHub)", false, 60)]
-        private static void Help() { Application.OpenURL("https://github.com/Edx-X11/seedgen/wiki/World-Kit"); }
+        private static void Help() { Application.OpenURL("https://github.com/Edx-X11/RBI-Seedgen/wiki/World-Kit"); }
     }
 }
 #endif

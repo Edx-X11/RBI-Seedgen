@@ -220,7 +220,7 @@ namespace RBI.Atmos
         [MenuItem("EDX Assets/Atmos/Help and Source (GitHub)", false, 50)]
         private static void Help()
         {
-            Application.OpenURL("https://github.com/Edx-X11/seedgen/wiki/Atmos");
+            Application.OpenURL("https://github.com/Edx-X11/RBI-Seedgen/wiki/Atmos");
         }
     }
 }

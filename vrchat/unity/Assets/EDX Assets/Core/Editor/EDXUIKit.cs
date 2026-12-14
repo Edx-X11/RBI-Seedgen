@@ -410,7 +410,7 @@ namespace RBI.Core
         [MenuItem("EDX Assets/Udon Core/Help and Source (GitHub)", false, 51)]
         private static void Help()
         {
-            Application.OpenURL("https://github.com/Edx-X11/seedgen/wiki/Udon-Core");
+            Application.OpenURL("https://github.com/Edx-X11/RBI-Seedgen/wiki/Udon-Core");
         }
     }
 }

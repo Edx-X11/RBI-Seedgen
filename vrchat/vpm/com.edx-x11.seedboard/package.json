@@ -7,9 +7,9 @@
   "description": "A Minecraft seed board for VRChat worlds: RBI Seedgen's seed of the day, phrase seeds, random seeds and any typed text, with a Share button that syncs a seed to everyone in the instance. After adding it, use EDX Assets > Seed Board > Create Seed Board.",
   "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
   "license": "MIT",
-  "licensesUrl": "https://github.com/Edx-X11/seedgen/blob/main/LICENSE",
-  "documentationUrl": "https://github.com/Edx-X11/seedgen/wiki/Seed-Board",
-  "changelogUrl": "https://github.com/Edx-X11/seedgen/blob/main/vrchat/vpm/com.edx-x11.seedboard/CHANGELOG.md",
+  "licensesUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Edx-X11/RBI-Seedgen/wiki/Seed-Board",
+  "changelogUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/vrchat/vpm/com.edx-x11.seedboard/CHANGELOG.md",
   "keywords": ["vrchat", "udon", "udonsharp", "minecraft", "seed", "world"],
   "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4", "com.edx-x11.udoncore": ">=1.0.0" }
 }
