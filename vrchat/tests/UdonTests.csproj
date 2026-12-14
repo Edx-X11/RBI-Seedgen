@@ -25,6 +25,7 @@
     <Compile Include="../unity/Assets/EDX Assets/Atmos/Runtime/WeatherRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/World Tools/Editor/LodRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/BaaBucks/Runtime/BaaBucksRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/BaaBucks/Runtime/GachaRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedWords.cs" />
   </ItemGroup>

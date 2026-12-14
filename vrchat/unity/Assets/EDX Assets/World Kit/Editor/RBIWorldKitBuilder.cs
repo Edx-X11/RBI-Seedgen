@@ -1,0 +1,475 @@
+// RBI World Kit: editor menus, by Maddie/Matta (E_DX). MIT licence: see LICENSE.md in the package.
+// EDX Assets > World Kit > ...: ready-made, wired-up versions of the kit's pieces, placed at the scene view's centre.
+#if UNITY_EDITOR
+using System;
+using System.Collections.Generic;
+using TMPro;
+using UdonSharpEditor;
+using UnityEditor;
+using UnityEditor.Events;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+using VRC.SDK3.Components;
+using VRC.SDKBase;
+using VRC.Udon;
+using Object = UnityEngine.Object;
+using RBI.Core;
+
+namespace RBI.WorldKit
+{
+    public static class RBIWorldKitBuilder
+    {
+        private const string Folder = "Assets/EDX Assets/World Kit";
+        private const string Generated = Folder + "/Generated";
+        private const string Menu = "EDX Assets/World Kit/";
+
+        private static Vector3 Here()
+        {
+            return SceneView.lastActiveSceneView != null ? SceneView.lastActiveSceneView.pivot : Vector3.zero;
+        }
+
+        private static GameObject Root(string name)
+        {
+            var go = new GameObject(name);
+            Undo.RegisterCreatedObjectUndo(go, "Create " + name);
+            go.transform.position = Here();
+            return go;
+        }
+
+        private static void Done(GameObject go)
+        {
+            EditorSceneManager.MarkSceneDirty(go.scene);
+            Selection.activeGameObject = go;
+            EditorGUIUtility.PingObject(go);
+        }
+
+        private static void Folders()
+        {
+            if (!AssetDatabase.IsValidFolder(Generated)) AssetDatabase.CreateFolder(Folder, "Generated");
+        }
+
+        private static Material Mat(string name, string shader, Color colour)
+        {
+            Folders();
+            string path = Generated + "/" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m != null) return m;
+            m = new Material(Shader.Find(shader) ?? Shader.Find("Standard"));
+            m.color = colour;
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        /// The one fade sphere the doors and Night Mode share (made once per scene).
+        private static Renderer FadeSphere(string name)
+        {
+            var existing = GameObject.Find(name);
+            if (existing != null && existing.GetComponent<Renderer>() != null) return existing.GetComponent<Renderer>();
+            var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            s.name = name;
+            Undo.RegisterCreatedObjectUndo(s, "Fade sphere");
+            Object.DestroyImmediate(s.GetComponent<Collider>());
+            s.transform.localScale = Vector3.one * 0.6f;
+            var r = s.GetComponent<Renderer>();
+            r.sharedMaterial = Mat("RBI Screen Fade", "RBI/World Kit/Screen Fade", new Color(0, 0, 0, 0));
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            r.enabled = false;
+            return r;
+        }
+
+        private static void Wire(Button b, UdonBehaviour target, string evt)
+        {
+            UnityEventTools.AddStringPersistentListener(b.onClick, new UnityAction<string>(target.SendCustomEvent), evt);
+        }
+
+        // ---------------------------------------------------------------- doors
+
+        [MenuItem(Menu + "Door Pair (teleport both ways)", false, 20)]
+        public static void DoorPair()
+        {
+            EDXUIKit.WhenReady("doors", new Type[] { typeof(RBIDoorTeleporter) }, () =>
+            {
+                var root = Root("RBI Door Pair");
+                Renderer fade = FadeSphere("RBI Screen Fade (doors)");
+                var a = MakeDoor(root.transform, "Door A", new Vector3(-1.5f, 0f, 0f), fade);
+                var b = MakeDoor(root.transform, "Door B", new Vector3(1.5f, 0f, 0f), fade);
+                a.destination = b.transform.Find("Arrive");
+                b.destination = a.transform.Find("Arrive");
+                a.destinationName = "Door B"; b.destinationName = "Door A";
+                EditorUtility.SetDirty(a); EditorUtility.SetDirty(b);
+                Debug.Log("[RBI World Kit] Door pair made: move Door B to the other room. Each door's 'Arrive' point is where you land, facing away from the door.");
+                Done(root);
+            });
+        }
+
+        private static RBIDoorTeleporter MakeDoor(Transform parent, string name, Vector3 pos, Renderer fade)
+        {
+            var d = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            d.name = name;
+            d.transform.SetParent(parent, false);
+            d.transform.localPosition = pos + new Vector3(0f, 1.05f, 0f);
+            d.transform.localScale = new Vector3(1f, 2.1f, 0.08f);
+            d.GetComponent<Renderer>().sharedMaterial = Mat("RBI Door", "Standard", new Color(0.36f, 0.22f, 0.14f));
+            var arrive = new GameObject("Arrive").transform;
+            arrive.SetParent(d.transform, true);
+            arrive.position = d.transform.position + new Vector3(0f, -1.05f, -0.8f);
+            arrive.rotation = Quaternion.Euler(0f, 180f, 0f);
+            var t = d.AddUdonSharpComponent<RBIDoorTeleporter>();
+            t.fadeSphere = fade;
+            return t;
+        }
+
+        // ---------------------------------------------------------------- welcome guide + night mode
+
+        [MenuItem(Menu + "Welcome Guide (with Night Mode)", false, 21)]
+        public static void WelcomeGuide()
+        {
+            EDXUIKit.WhenReady("the Welcome Guide", new Type[] { typeof(RBIWelcomeGuide), typeof(RBIWelcomePlaque), typeof(RBINightMode) }, () =>
+            {
+                var scene = EditorSceneManager.GetActiveScene();
+                var root = Root("RBI Welcome Guide");
+
+                var night = new GameObject("Night Mode").AddUdonSharpComponent<RBINightMode>();
+                night.transform.SetParent(root.transform, false);
+                Renderer tint = FadeSphere("RBI Screen Fade (night)");
+                tint.transform.SetParent(night.transform, true);
+                night.tint = tint;
+
+                GameObject canvas = EDXUIKit.Canvas(scene, "Card", 900, 640, 0.0011f);
+                canvas.transform.SetParent(root.transform, false);
+                canvas.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                var group = canvas.AddComponent<CanvasGroup>();
+                var guide = root.AddUdonSharpComponent<RBIWelcomeGuide>();
+                UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(guide);
+                UdonBehaviour nb = UdonSharpEditorUtility.GetBackingUdonBehaviour(night);
+                guide.card = canvas;
+                guide.cardGroup = group;
+                guide.canvas = canvas.transform;
+                guide.nightMode = night;
+
+                EDXUIKit.Img(canvas, "Background", 0, 0, 900, 640, EDXUIKit.Night, true, EDXUIKit.PanelMaterial("Board", 0.05f, 0.004f, 0.5f));
+                EDXUIKit.Txt(canvas, "Title", 40, 24, 700, 60, "WELCOME", 40, EDXUIKit.Rose, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Text bt; Image bi;
+                EDXUIKit.Btn(canvas, "Close", 780, 24, 90, 60, "Close", 24, ub, "_Close", out bt, out bi);
+
+                string[] tabs = { "Welcome", "Rules", "Settings" };
+                guide.pages = new GameObject[tabs.Length];
+                guide.tabButtons = new Button[tabs.Length];
+                for (int i = 0; i < tabs.Length; i++)
+                {
+                    guide.tabButtons[i] = EDXUIKit.Btn(canvas, "Tab " + tabs[i], 40 + i * 200, 100, 190, 56, tabs[i], 24, ub, "_Page" + i, out bt, out bi);
+                    var page = EDXUIKit.Rect(canvas, "Page " + tabs[i], 40, 176, 820, 420).gameObject;
+                    guide.pages[i] = page;
+                }
+                EDXUIKit.Txt(guide.pages[0], "Text", 0, 0, 820, 420, "Make yourself at home. Doors take you between rooms; open this guide again from the plaque, your left wrist in VR, or the M key on desktop.", 26, EDXUIKit.Ink, TextAnchor.UpperLeft);
+                EDXUIKit.Txt(guide.pages[1], "Text", 0, 0, 820, 420, "Be kind. Keep it cosy. Ask before you hug.", 26, EDXUIKit.Ink, TextAnchor.UpperLeft);
+
+                GameObject s = guide.pages[2];
+                EDXUIKit.Txt(s, "Night Heading", 0, 0, 400, 44, "Night Mode", 26, EDXUIKit.Dim, TextAnchor.MiddleLeft);
+                var slider = DefaultControls.CreateSlider(new DefaultControls.Resources()).GetComponent<Slider>();
+                var srt = (RectTransform)slider.transform;
+                srt.SetParent(s.transform, false);
+                srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(0f, 1f);
+                srt.anchoredPosition = new Vector2(0, -60);
+                srt.sizeDelta = new Vector2(500, 40);
+                slider.wholeNumbers = true;
+                slider.maxValue = 5;
+                slider.navigation = new Navigation { mode = Navigation.Mode.None };
+                UnityEventTools.AddStringPersistentListener(slider.onValueChanged, new UnityAction<string>(nb.SendCustomEvent), "_SliderChanged");
+                Text nl = EDXUIKit.Txt(s, "Night Label", 520, 56, 300, 48, "Off", 24, EDXUIKit.Ink, TextAnchor.MiddleLeft);
+                night.sliders = new Slider[] { slider };
+                night.labels = new Text[] { nl };
+
+                EDXUIKit.Txt(s, "Mirror Heading", 0, 140, 400, 44, "Mirrors", 26, EDXUIKit.Dim, TextAnchor.MiddleLeft);
+                string[] mirror = { "Off", "Low", "Medium", "High" };
+                for (int i = 0; i < 4; i++) EDXUIKit.Btn(s, "Mirror " + mirror[i], i * 200, 192, 190, 64, mirror[i], 24, ub, "_Mirror" + mirror[i], out bt, out bi);
+                EDXUIKit.Btn(s, "Furniture", 0, 290, 390, 64, "Furniture", 24, ub, "_Furniture", out bt, out bi);
+                guide.furnitureLabel = bt;
+                var toggleGo = DefaultControls.CreateToggle(new DefaultControls.Resources());
+                toggleGo.transform.SetParent(s.transform, false);
+                var trt = (RectTransform)toggleGo.transform;
+                trt.anchorMin = trt.anchorMax = trt.pivot = new Vector2(0f, 1f);
+                trt.anchoredPosition = new Vector2(420, -300);
+                trt.sizeDelta = new Vector2(400, 40);
+                toggleGo.GetComponentInChildren<Text>().text = "Don't show when I arrive";
+                var toggle = toggleGo.GetComponent<Toggle>();
+                toggle.isOn = false;
+                UnityEventTools.AddStringPersistentListener(toggle.onValueChanged, new UnityAction<string>(ub.SendCustomEvent), "_DontShowChanged");
+                guide.dontShowToggle = toggle;
+
+                // the plaque / wrist orb
+                var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                orb.name = "Welcome Orb";
+                orb.transform.SetParent(root.transform, false);
+                orb.transform.localScale = Vector3.one * 0.06f;
+                orb.transform.localPosition = new Vector3(0.6f, 1.2f, 0f);
+                orb.GetComponent<Renderer>().sharedMaterial = Mat("RBI Orb", "Standard", EDXUIKit.Rose);
+                orb.GetComponent<Collider>().isTrigger = true;
+                var plaque = orb.AddUdonSharpComponent<RBIWelcomePlaque>();
+                plaque.guide = guide;
+                plaque.orbRenderer = orb.GetComponent<Renderer>();
+                plaque.orbCollider = orb.GetComponent<Collider>();
+
+                guide.mirrors = Object.FindObjectsOfType<RBIMirror>();
+                guide.furniture = Object.FindObjectOfType<RBIFurnitureColliders>();
+                EditorUtility.SetDirty(guide); EditorUtility.SetDirty(night); EditorUtility.SetDirty(plaque);
+                Debug.Log("[RBI World Kit] Welcome Guide made with Night Mode. It found " + guide.mirrors.Length + " RBI Mirror(s); add more in its Inspector. Write your own pages in the Card.");
+                Done(root);
+            });
+        }
+
+        // ---------------------------------------------------------------- guestbook
+
+        [MenuItem(Menu + "Guestbook", false, 22)]
+        public static void Guestbook()
+        {
+            EDXUIKit.WhenReady("the guestbook", new Type[] { typeof(RBIGuestbook) }, () =>
+            {
+                var scene = EditorSceneManager.GetActiveScene();
+                var root = Root("RBI Guestbook");
+                GameObject c = EDXUIKit.Canvas(scene, "Board", 900, 1000, 0.0011f);
+                c.transform.SetParent(root.transform, false);
+                c.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+                var gb = c.AddUdonSharpComponent<RBIGuestbook>();
+                UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(gb);
+                EDXUIKit.Img(c, "Background", 0, 0, 900, 1000, EDXUIKit.Night, true, EDXUIKit.PanelMaterial("Board", 0.05f, 0.004f, 0.5f));
+                EDXUIKit.Txt(c, "Title", 40, 24, 820, 60, "GUESTBOOK", 40, EDXUIKit.Rose, TextAnchor.MiddleLeft, FontStyle.Bold);
+                gb.headerText = EDXUIKit.Txt(c, "Header", 40, 94, 820, 40, "", 22, EDXUIKit.Dim, TextAnchor.MiddleLeft);
+                gb.logText = EDXUIKit.Txt(c, "Log", 40, 150, 820, 640, "Waiting for visitors...", 24, EDXUIKit.Ink, TextAnchor.UpperLeft, FontStyle.Normal, false);
+                gb.personalText = EDXUIKit.Txt(c, "You", 40, 800, 820, 40, "", 22, EDXUIKit.Lilac, TextAnchor.MiddleLeft);
+                Text t; Image i;
+                gb.signButton = EDXUIKit.Btn(c, "Sign", 40, 860, 820, 100, "Sign the guestbook", 32, ub, "_Sign", out t, out i);
+                gb.signLabel = t;
+                gb.wallet = Object.FindObjectOfType<RBIWallet>();
+                EditorUtility.SetDirty(gb);
+                Done(root);
+            });
+        }
+
+        // ---------------------------------------------------------------- mirror
+
+        [MenuItem(Menu + "Mirror (Off / Low / Medium / High)", false, 23)]
+        public static void Mirror()
+        {
+            EDXUIKit.WhenReady("the mirror", new Type[] { typeof(RBIMirror) }, () =>
+            {
+                var scene = EditorSceneManager.GetActiveScene();
+                var root = Root("RBI Mirror");
+                var glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                glass.name = "Mirror";
+                Object.DestroyImmediate(glass.GetComponent<Collider>());
+                glass.transform.SetParent(root.transform, false);
+                glass.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                glass.transform.localScale = new Vector3(1.6f, 2f, 1f);
+                var refl = glass.AddComponent<VRCMirrorReflection>();
+                glass.SetActive(false);
+                var m = root.AddUdonSharpComponent<RBIMirror>();
+                UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(m);
+                m.mirror = glass;
+                m.reflection = refl;
+                GameObject c = EDXUIKit.Canvas(scene, "Buttons", 820, 110, 0.001f);
+                c.transform.SetParent(root.transform, false);
+                c.transform.localPosition = new Vector3(0f, 0.35f, -0.02f);
+                string[] names = { "Off", "Low", "Medium", "High" };
+                Text t; Image i;
+                for (int k = 0; k < 4; k++) EDXUIKit.Btn(c, names[k], k * 205, 0, 200, 110, names[k], 30, ub, "_Set" + names[k], out t, out i);
+                EditorUtility.SetDirty(m);
+                Done(root);
+            });
+        }
+
+        // ---------------------------------------------------------------- reset + void
+
+        [MenuItem(Menu + "Pickup Reset Button (finds every pickup)", false, 24)]
+        public static void ResetButton()
+        {
+            EDXUIKit.WhenReady("the reset button", new Type[] { typeof(RBIPickupReset) }, () =>
+            {
+                var root = Root("RBI Pickup Reset");
+                var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                b.name = "Button";
+                b.transform.SetParent(root.transform, false);
+                b.transform.localPosition = new Vector3(0f, 1.2f, 0f);
+                b.transform.localScale = new Vector3(0.3f, 0.15f, 0.05f);
+                b.GetComponent<Renderer>().sharedMaterial = Mat("RBI Button", "Standard", EDXUIKit.Rose);
+                var reset = b.AddUdonSharpComponent<RBIPickupReset>();
+                var synced = new List<VRCObjectSync>();
+                var local = new List<GameObject>();
+                foreach (VRC_Pickup p in Object.FindObjectsOfType<VRC_Pickup>(true))
+                {
+                    var s = p.GetComponent<VRCObjectSync>();
+                    if (s != null) synced.Add(s); else local.Add(p.gameObject);
+                }
+                reset.syncedPickups = synced.ToArray();
+                reset.localPickups = local.ToArray();
+                var gacha = Object.FindObjectsOfType<UdonBehaviour>();
+                var listen = new List<UdonBehaviour>();
+                foreach (var u in gacha) if (u.programSource != null && u.programSource.name.Contains("RBIBaaGacha")) listen.Add(u);
+                reset.listeners = listen.ToArray();
+                EditorUtility.SetDirty(reset);
+                Debug.Log("[RBI World Kit] Reset button: " + synced.Count + " synced and " + local.Count + " local pickups. Run it again after adding pickups, or edit its lists.");
+                Done(root);
+            });
+        }
+
+        [MenuItem(Menu + "Void Catcher (under the whole world)", false, 25)]
+        public static void VoidCatcher()
+        {
+            EDXUIKit.WhenReady("the void catcher", new Type[] { typeof(RBIVoidCatcher) }, () =>
+            {
+                Bounds b = new Bounds(Vector3.zero, Vector3.one);
+                bool any = false;
+                foreach (Renderer r in Object.FindObjectsOfType<Renderer>()) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+                var root = Root("RBI Void Catcher");
+                root.transform.position = new Vector3(b.center.x, b.min.y - 15f, b.center.z);
+                var box = root.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.size = new Vector3(b.size.x + 200f, 10f, b.size.z + 200f);
+                var v = root.AddUdonSharpComponent<RBIVoidCatcher>();
+                var desc = Object.FindObjectOfType<VRC.SDKBase.VRC_SceneDescriptor>();
+                if (desc != null && desc.spawns != null && desc.spawns.Length > 0) v.respawnPoint = desc.spawns[0];
+                var picks = new List<GameObject>();
+                foreach (VRC_Pickup p in Object.FindObjectsOfType<VRC_Pickup>(true)) picks.Add(p.gameObject);
+                v.pickups = picks.ToArray();
+                var parkers = new List<UdonBehaviour>();
+                foreach (var u in Object.FindObjectsOfType<UdonBehaviour>()) if (u.programSource != null && u.programSource.name.Contains("RBIBaaGacha")) parkers.Add(u);
+                v.parkers = parkers.ToArray();
+                EditorUtility.SetDirty(v);
+                if (desc != null && desc.RespawnHeightY > root.transform.position.y - 5f)
+                    Debug.LogWarning("[RBI World Kit] Your scene descriptor's Respawn Height is above the void catcher: lower it below " + (root.transform.position.y - 5f) + " so the catcher is reached first.");
+                Done(root);
+            });
+        }
+
+        // ---------------------------------------------------------------- tip jar + supporters board
+
+        [MenuItem(Menu + "Tip Jar", false, 26)]
+        public static void TipJar()
+        {
+            EDXUIKit.WhenReady("the tip jar", new Type[] { typeof(RBITipJar) }, () =>
+            {
+                var root = Root("RBI Tip Jar");
+                var jar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                jar.name = "Jar";
+                jar.transform.SetParent(root.transform, false);
+                jar.transform.localScale = new Vector3(0.14f, 0.09f, 0.14f);
+                jar.transform.localPosition = new Vector3(0f, 0.09f, 0f);
+                jar.GetComponent<Renderer>().sharedMaterial = Mat("RBI Jar Glass", "Standard", new Color(0.8f, 0.9f, 1f, 0.3f));
+                var tip = root.AddUdonSharpComponent<RBITipJar>();
+                var heap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                heap.name = "Coin Heap";
+                Object.DestroyImmediate(heap.GetComponent<Collider>());
+                heap.transform.SetParent(root.transform, false);
+                heap.transform.localScale = new Vector3(0.12f, 0.01f, 0.12f);
+                heap.transform.localPosition = new Vector3(0f, 0.01f, 0f);
+                Material gold = Mat("RBI Coin", "Standard", new Color(0.95f, 0.75f, 0.3f));
+                gold.SetFloat("_Metallic", 0.9f);
+                heap.GetComponent<Renderer>().sharedMaterial = gold;
+                tip.coinHeap = heap.transform;
+                tip.coins = new Transform[10];
+                for (int i = 0; i < 10; i++)
+                {
+                    var c = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    c.name = "Coin " + i;
+                    Object.DestroyImmediate(c.GetComponent<Collider>());
+                    c.transform.SetParent(root.transform, false);
+                    c.transform.localScale = new Vector3(0.025f, 0.002f, 0.025f);
+                    c.GetComponent<Renderer>().sharedMaterial = gold;
+                    tip.coins[i] = c.transform;
+                }
+                var label = new GameObject("Thanks").AddComponent<TextMeshPro>();
+                label.transform.SetParent(root.transform, false);
+                label.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+                label.fontSize = 1.2f;
+                label.alignment = TextAlignmentOptions.Center;
+                ((RectTransform)label.transform).sizeDelta = new Vector2(1.2f, 0.3f);
+                tip.thanksTmp = label;
+                tip.wallet = Object.FindObjectOfType<RBIWallet>();
+                EditorUtility.SetDirty(tip);
+                Debug.Log("[RBI World Kit] Tip jar made. Set its Tip Product and Listing ID (prod_…) from vrchat.com > Marketplace before uploading.");
+                Done(root);
+            });
+        }
+
+        [MenuItem(Menu + "Supporters Board (shareholders / members)", false, 27)]
+        public static void SupportersBoard()
+        {
+            EDXUIKit.WhenReady("the supporters board", new Type[] { typeof(RBIShareholderBoard), typeof(RBIStoreButton) }, () =>
+            {
+                var root = Root("RBI Supporters Board");
+                var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                back.name = "Board";
+                back.transform.SetParent(root.transform, false);
+                back.transform.localPosition = new Vector3(0f, 1.6f, 0.01f);
+                back.transform.localScale = new Vector3(2f, 1.3f, 1f);
+                back.GetComponent<Renderer>().sharedMaterial = Mat("RBI Board", "Standard", EDXUIKit.Night);
+                var board = root.AddUdonSharpComponent<RBIShareholderBoard>();
+                board.columns = new TextMeshPro[3];
+                for (int i = 0; i < 3; i++) board.columns[i] = Tmp(root.transform, "Column " + (i + 1), new Vector3(-0.62f + i * 0.62f, 1.5f, 0f), new Vector2(0.58f, 0.95f), 0.5f, TextAlignmentOptions.Top);
+                Tmp(root.transform, "Title", new Vector3(0f, 2.15f, 0f), new Vector2(1.9f, 0.2f), 1.1f, TextAlignmentOptions.Center).text = "SHAREHOLDERS";
+                board.countLabel = Tmp(root.transform, "Count", new Vector3(0f, 2.0f, 0f), new Vector2(1.9f, 0.1f), 0.6f, TextAlignmentOptions.Center);
+                board.emptyLabel = Tmp(root.transform, "Empty", new Vector3(0f, 1.6f, 0f), new Vector2(1.9f, 0.2f), 0.7f, TextAlignmentOptions.Center);
+                board.emptyLabel.text = "Be the first!";
+                board.pageLabel = Tmp(root.transform, "Page", new Vector3(0.85f, 1.0f, 0f), new Vector2(0.3f, 0.08f), 0.5f, TextAlignmentOptions.Right);
+                for (int k = 0; k < 2; k++)
+                {
+                    var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    b.name = k == 0 ? "Join Button" : "Shareholder Button";
+                    b.transform.SetParent(root.transform, false);
+                    b.transform.localPosition = new Vector3(k == 0 ? -0.5f : 0.5f, 0.75f, 0f);
+                    b.transform.localScale = new Vector3(0.8f, 0.18f, 0.04f);
+                    b.GetComponent<Renderer>().sharedMaterial = Mat("RBI Button", "Standard", EDXUIKit.Rose);
+                    var sb = b.AddUdonSharpComponent<RBIStoreButton>();
+                    sb.action = k == 0 ? RBIStoreButton.GroupPage : RBIStoreButton.ListingOrStore;
+                    sb.interactText = k == 0 ? "Join the group" : "Become a shareholder";
+                    EditorUtility.SetDirty(sb);
+                    Tmp(b.transform, "Label", new Vector3(0f, 0f, -0.6f), new Vector2(1f, 1f), 0.6f, TextAlignmentOptions.Center).text = k == 0 ? "JOIN" : "BECOME A SHAREHOLDER";
+                }
+                EditorUtility.SetDirty(board);
+                Debug.Log("[RBI World Kit] Supporters board made. Set its Product, and each button's full grp_ ID / prod_ listing, before uploading. Turn on 'Owner Names in Udon' for the product on vrchat.com.");
+                Done(root);
+            });
+        }
+
+        private static TextMeshPro Tmp(Transform parent, string name, Vector3 pos, Vector2 size, float fontSize, TextAlignmentOptions align)
+        {
+            var t = new GameObject(name).AddComponent<TextMeshPro>();
+            t.transform.SetParent(parent, false);
+            t.transform.localPosition = pos;
+            ((RectTransform)t.transform).sizeDelta = size;
+            t.fontSize = fontSize;
+            t.alignment = align;
+            t.color = EDXUIKit.Ink;
+            return t;
+        }
+
+        // ---------------------------------------------------------------- clock
+
+        [MenuItem(Menu + "Digital Clock", false, 28)]
+        public static void Clock()
+        {
+            EDXUIKit.WhenReady("the clock", new Type[] { typeof(RBIClock) }, () =>
+            {
+                var scene = EditorSceneManager.GetActiveScene();
+                var root = Root("RBI Clock");
+                GameObject c = EDXUIKit.Canvas(scene, "Face", 600, 260, 0.001f);
+                c.transform.SetParent(root.transform, false);
+                c.transform.localPosition = new Vector3(0f, 1.8f, 0f);
+                EDXUIKit.Img(c, "Background", 0, 0, 600, 260, EDXUIKit.Night, true, EDXUIKit.PanelMaterial("Screen", 0.04f, 0f, 0f, 0.6f, 0.7f));
+                var clock = c.AddUdonSharpComponent<RBIClock>();
+                clock.timeText = EDXUIKit.Txt(c, "Time", 20, 20, 460, 160, "12:00", 120, EDXUIKit.Rose, TextAnchor.MiddleCenter, FontStyle.Bold);
+                clock.amPmText = EDXUIKit.Txt(c, "AmPm", 480, 60, 100, 80, "PM", 40, EDXUIKit.Dim, TextAnchor.MiddleLeft);
+                clock.dateText = EDXUIKit.Txt(c, "Date", 20, 190, 560, 50, "", 34, EDXUIKit.Ink, TextAnchor.MiddleCenter);
+                EditorUtility.SetDirty(clock);
+                Done(root);
+            });
+        }
+
+        [MenuItem(Menu + "Help and Source (GitHub)", false, 60)]
+        private static void Help() { Application.OpenURL("https://github.com/Edx-X11/seedgen/wiki/World-Kit"); }
+    }
+}
+#endif

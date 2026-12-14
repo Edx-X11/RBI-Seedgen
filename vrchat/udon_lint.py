@@ -69,7 +69,8 @@ def main():
         for m in re.finditer(r"public\s+(override\s+)?void\s+(\w+)\s*\(\s*\)", code):
             name = m.group(2)
             publics.setdefault(tool, set()).add(name)
-            if behaviour and not m.group(1) and not name.startswith("_") and name not in UNITY_EVENTS:
+            callable_ = "[NetworkCallable" in code[max(0, m.start() - 120):m.start()]
+            if behaviour and not m.group(1) and not name.startswith("_") and name not in UNITY_EVENTS and not callable_:
                 problems.append("%s: public %s() can be called by any player over the network; name it _%s" % (rel, name, name))
         for m in re.finditer(r"void\s+(Update|LateUpdate|FixedUpdate|PostLateUpdate)\s*\(\s*\)\s*\{", code):
             depth, i = 1, m.end()

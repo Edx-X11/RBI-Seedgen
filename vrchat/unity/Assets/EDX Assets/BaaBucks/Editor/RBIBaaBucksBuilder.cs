@@ -4,6 +4,7 @@
 //   EDX Assets > BaaBucks > Create Vending Machine   a machine selling the five drinks, wired to the wallet
 //   EDX Assets > BaaBucks > Create Caps Stash        a tin that shows your BaaBucks as a pile of caps
 //   EDX Assets > BaaBucks > Make Selected Shop Items the selected objects become things to buy
+//   EDX Assets > BaaBucks > Create Baa Gacha         a gacha machine with a collection board and eight capsule prizes
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
@@ -455,6 +456,113 @@ namespace RBI.BaaBucks
                 Listen(wallet, stash);
                 EditorSceneManager.MarkSceneDirty(scene);
                 Selection.activeGameObject = root;
+            });
+        }
+
+        // ------------------------------------------------------------------ gacha
+
+        private static readonly string[] CapsuleNames = { "Wool Ball", "Tiny Haybale", "Bell Charm", "Baa Badge", "Cloud Sheep", "Night Sheep", "Golden Fleece", "Rose Ram" };
+        private static readonly int[] CapsuleTier = { 0, 0, 0, 0, 1, 1, 2, 2 };
+
+        [MenuItem("EDX Assets/BaaBucks/Create Baa Gacha", false, 25)]
+        public static void CreateGacha()
+        {
+            EDXUIKit.WhenReady("the gacha", new Type[] { typeof(RBIBaaGacha), typeof(RBIWallet), typeof(RBIBaaEarner) }, () =>
+            {
+                Folders();
+                RBIWallet wallet = Wallet();
+                var scene = EditorSceneManager.GetActiveScene();
+                var root = new GameObject("RBI Baa Gacha");
+                Undo.RegisterCreatedObjectUndo(root, "Create gacha");
+                Vector3 at = SceneView.lastActiveSceneView != null ? SceneView.lastActiveSceneView.pivot : Vector3.zero;
+                root.transform.position = new Vector3(at.x, 0f, at.z);
+
+                var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                body.name = "Machine";
+                body.transform.SetParent(root.transform, false);
+                body.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+                body.transform.localScale = new Vector3(0.6f, 1.2f, 0.6f);
+                body.GetComponent<Renderer>().sharedMaterial = Paint("Baa Gacha Body", new Color(0.9f, 0.55f, 0.65f));
+                var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                dome.name = "Dome";
+                dome.transform.SetParent(root.transform, false);
+                dome.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+                dome.transform.localScale = Vector3.one * 0.55f;
+                dome.GetComponent<Renderer>().sharedMaterial = GlassMat();
+                var crank = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                crank.name = "Crank";
+                Object.DestroyImmediate(crank.GetComponent<Collider>());
+                crank.transform.SetParent(root.transform, false);
+                crank.transform.localPosition = new Vector3(0f, 0.75f, -0.32f);
+                crank.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                crank.transform.localScale = new Vector3(0.16f, 0.03f, 0.16f);
+                crank.GetComponent<Renderer>().sharedMaterial = Paint("Baa Gacha Crank", new Color(0.95f, 0.85f, 0.4f));
+                var tray = new GameObject("Tray").transform;
+                tray.SetParent(root.transform, false);
+                tray.localPosition = new Vector3(0f, 0.35f, -0.42f);
+
+                var g = body.AddUdonSharpComponent<RBIBaaGacha>();
+                UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(g);
+                g.wallet = wallet;
+                g.crank = crank.transform;
+                g.tray = tray;
+                g.prizes = new GameObject[CapsuleNames.Length];
+                g.prizeNames = (string[])CapsuleNames.Clone();
+                g.prizeTier = (int[])CapsuleTier.Clone();
+                var park = new GameObject("Parked Prizes").transform;
+                park.SetParent(body.transform, false);
+                for (int i = 0; i < CapsuleNames.Length; i++)
+                {
+                    var cap = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    cap.name = CapsuleNames[i];
+                    cap.transform.SetParent(park, false);
+                    cap.transform.localScale = Vector3.one * 0.12f;
+                    cap.transform.localPosition = new Vector3((i % 4 - 1.5f) * 0.25f, 0.3f, (i / 4 - 0.5f) * 0.3f);
+                    Color c = Color.HSVToRGB(i / (float)CapsuleNames.Length, 0.45f, 1f);
+                    cap.GetComponent<Renderer>().sharedMaterial = Paint("Baa Capsule " + i, c);
+                    var rb = cap.AddComponent<Rigidbody>();
+                    rb.mass = 0.2f;
+                    var pk = cap.AddComponent<VRCPickup>();
+                    pk.InteractionText = CapsuleNames[i];
+                    cap.AddComponent<VRCObjectSync>();
+                    cap.SetActive(false);
+                    g.prizes[i] = cap;
+                }
+
+                // the collection board
+                GameObject board = EDXUIKit.Canvas(scene, "Collection Board", 960, 820, 0.0011f);
+                board.transform.SetParent(root.transform, false);
+                board.transform.localPosition = new Vector3(1.1f, 1.4f, 0f);
+                EDXUIKit.Img(board, "Background", 0, 0, 960, 820, EDXUIKit.Night, true, EDXUIKit.PanelMaterial("Board", 0.05f, 0.004f, 0.5f));
+                EDXUIKit.Txt(board, "Title", 30, 20, 600, 60, "BAA GACHA", 42, EDXUIKit.Rose, TextAnchor.MiddleLeft, FontStyle.Bold);
+                g.balanceText = EDXUIKit.Txt(board, "Balance", 600, 20, 330, 60, "", 30, EDXUIKit.Gold, TextAnchor.MiddleRight);
+                g.collectedText = EDXUIKit.Txt(board, "Collected", 30, 90, 450, 40, "", 26, EDXUIKit.Ink, TextAnchor.MiddleLeft);
+                g.pityText = EDXUIKit.Txt(board, "Pity", 480, 90, 450, 40, "", 22, EDXUIKit.Dim, TextAnchor.MiddleRight);
+                int n = CapsuleNames.Length;
+                g.cardIcons = new Image[n]; g.cardNames = new Text[n]; g.cardTags = new Text[n]; g.spawnButtons = new Button[n]; g.spawnLabels = new Text[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float x = 30 + (i % 4) * 230, y = 150 + (i / 4) * 290;
+                    EDXUIKit.Img(board, "Card " + i, x, y, 215, 275, EDXUIKit.Panel, false, EDXUIKit.PanelMaterial("Card", 0.1f, 0.006f));
+                    g.cardIcons[i] = EDXUIKit.Img(board, "Icon " + i, x + 57, y + 15, 100, 100, Color.HSVToRGB(i / (float)n, 0.45f, 1f), false, EDXUIKit.RingMaterial("Capsule", 0.5f, 1f));
+                    g.cardNames[i] = EDXUIKit.Txt(board, "Name " + i, x + 8, y + 122, 199, 44, "???", 22, EDXUIKit.Ink, TextAnchor.MiddleCenter);
+                    g.cardTags[i] = EDXUIKit.Txt(board, "Tier " + i, x + 8, y + 166, 199, 30, "", 18, EDXUIKit.Dim, TextAnchor.MiddleCenter);
+                    Text st; Image si;
+                    g.spawnButtons[i] = EDXUIKit.Btn(board, "Spawn " + i, x + 20, y + 205, 175, 56, "Locked", 22, ub, "_Spawn" + i, out st, out si);
+                    g.spawnLabels[i] = st;
+                }
+                Text bt; Image bi;
+                EDXUIKit.Btn(board, "Spin", 30, 740, 440, 66, "Spin", 30, ub, "_Spin", out bt, out bi);
+                EDXUIKit.Btn(board, "Return", 490, 740, 440, 66, "Return idle prizes", 26, ub, "_ReturnIdlePrizes", out bt, out bi);
+                var banner = EDXUIKit.Img(board, "Banner", 30, 640, 900, 80, EDXUIKit.Raised, false, EDXUIKit.PanelMaterial("Glow", 0.1f, 0.006f, 0.6f));
+                g.bannerText = EDXUIKit.Txt(banner.gameObject, "Text", 0, 0, 900, 80, "", 28, EDXUIKit.Ink, TextAnchor.MiddleCenter);
+                g.banner = banner.gameObject;
+                banner.gameObject.SetActive(false);
+                EditorUtility.SetDirty(g);
+                Listen(wallet, g);
+                EditorSceneManager.MarkSceneDirty(scene);
+                Selection.activeGameObject = root;
+                Debug.Log("[RBI BaaBucks] Baa Gacha made with eight capsule prizes. Swap in your own prize pickups (up to 31) and names in the Inspector.");
             });
         }
 

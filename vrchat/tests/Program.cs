@@ -35,6 +35,7 @@ internal static class Program
         Run("Atmos: weather amounts, blends and the daily schedule", Weather);
         Run("World Tools: LOD simplification and switch heights", Lods);
         Run("BaaBucks: streaks, bonuses, sips and caps (dates checked against .NET)", BaaBucks);
+        Run("Baa Gacha: odds, pity, prizes, refunds and the collection", Gacha);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -548,6 +549,48 @@ internal static class Program
         Check(RBI.BaaBucks.BaaBucksRules.SipsLeft(1f, 5) == 5 && RBI.BaaBucks.BaaBucksRules.SipsLeft(0.6f, 5) == 3 && RBI.BaaBucks.BaaBucksRules.SipsLeft(0f, 5) == 0, "sips left");
         Check(RBI.BaaBucks.BaaBucksRules.Money(1, "BaaBuck", "BaaBucks") == "1 BaaBuck" && RBI.BaaBucks.BaaBucksRules.Money(5, "BaaBuck", "BaaBucks") == "5 BaaBucks", "money words");
         Check(RBI.BaaBucks.BaaBucksRules.CapsShown(0, 5, 40) == 0 && RBI.BaaBucks.BaaBucksRules.CapsShown(1, 5, 40) == 1 && RBI.BaaBucks.BaaBucksRules.CapsShown(26, 5, 40) == 6 && RBI.BaaBucks.BaaBucksRules.CapsShown(5000, 5, 40) == 40, "caps in the stash");
+    }
+
+    private static void Gacha()
+    {
+        int[] w = { 55, 33, 12 };
+        int[] counts = new int[3];
+        const int N = 100000;
+        for (int i = 0; i < N; i++) counts[RBI.BaaBucks.GachaRules.Tier((i + 0.5f) / N, w, 0, 0, 1)]++;
+        Check(Math.Abs(counts[0] - 55000) < 50 && Math.Abs(counts[1] - 33000) < 50 && Math.Abs(counts[2] - 12000) < 50, $"tier odds follow the weights ({counts[0]}/{counts[1]}/{counts[2]})");
+        Check(RBI.BaaBucks.GachaRules.Tier(0f, w, 9, 10, 1) == 1, "pity lifts a common to rare on the tenth spin");
+        Check(RBI.BaaBucks.GachaRules.Tier(0.99f, w, 9, 10, 1) == 2, "pity never lowers an ultra-rare");
+        Check(RBI.BaaBucks.GachaRules.Tier(0f, w, 3, 10, 1) == 0, "no pity before its time");
+        Check(RBI.BaaBucks.GachaRules.Tier(0f, w, 50, 0, 1) == 0, "pity off when pityAt is 0");
+        Check(RBI.BaaBucks.GachaRules.NextPity(4, 0, 1) == 5 && RBI.BaaBucks.GachaRules.NextPity(4, 1, 1) == 0 && RBI.BaaBucks.GachaRules.NextPity(4, 2, 1) == 0, "pity counts and resets");
+        // the longest run without a rare, with pity at 10, is 9
+        var rng = new Random(3);
+        int run = 0, longest = 0, pity = 0;
+        for (int i = 0; i < 50000; i++)
+        {
+            int t = RBI.BaaBucks.GachaRules.Tier((float)rng.NextDouble(), w, pity, 10, 1);
+            pity = RBI.BaaBucks.GachaRules.NextPity(pity, t, 1);
+            run = t >= 1 ? 0 : run + 1;
+            longest = Math.Max(longest, run);
+        }
+        Check(longest == 9, "never more than 9 spins without a rare: " + longest);
+        int[] tiers = { 0, 0, 1, 2, 0, 1 };
+        var seen = new HashSet<int>();
+        for (int i = 0; i < 1000; i++)
+        {
+            int p = RBI.BaaBucks.GachaRules.Prize(i / 1000f, tiers, 1);
+            Check(p == 2 || p == 5, "a rare roll gives a rare prize");
+            seen.Add(p);
+        }
+        Check(seen.Count == 2, "every rare prize can come up");
+        Check(RBI.BaaBucks.GachaRules.Prize(0.5f, new[] { 0, 0 }, 2) >= 0, "a missing tier falls back to a lower one");
+        Check(RBI.BaaBucks.GachaRules.Prize(0.5f, new int[0], 0) == -1, "no prizes, no prize");
+        Check(RBI.BaaBucks.GachaRules.Prize(0.99999f, tiers, 0) == 4, "the top of the roll picks the last prize in the tier");
+        int mask = 0;
+        for (int i = 0; i < 12; i++) { Check(!RBI.BaaBucks.GachaRules.Complete(mask, 12), "not complete yet"); mask = RBI.BaaBucks.GachaRules.With(mask, i); }
+        Check(RBI.BaaBucks.GachaRules.Complete(mask, 12) && RBI.BaaBucks.GachaRules.Count(mask, 12) == 12, "twelve of twelve is complete");
+        Check(RBI.BaaBucks.GachaRules.With(0, 31) == 0 && !RBI.BaaBucks.GachaRules.Has(-1, 31), "prize 32 doesn't fit and is ignored");
+        Check(RBI.BaaBucks.GachaRules.DuplicateRefund(2, new[] { 1, 2, 9 }, 5) == 5 && RBI.BaaBucks.GachaRules.DuplicateRefund(0, new[] { 1, 2, 4 }, 5) == 1 && RBI.BaaBucks.GachaRules.DuplicateRefund(7, new[] { 1 }, 5) == 0, "refunds by tier, capped at the spin cost");
     }
 
     private static void Saves()

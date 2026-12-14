@@ -24,6 +24,16 @@ Each has a painted label and a crown cap with the BaaBucks sheep. Use (the trigg
 
 **RBI Liquid shader** (`RBI/BaaBucks/Liquid`): the surface stays level when the bottle tips, sloshes when it moves and settles, and has a foam line and fizz. The fill level is synced, so everyone sees how much is left.
 
+## Baa Gacha
+
+*Create Baa Gacha* builds a machine, a collection board and eight capsule prizes. It grew from the gacha in Maddie's cozy world.
+
+- **Spin** for 5 BaaBucks. The tier odds are yours to set; 55% common, 33% rare and 12% ultra-rare by default.
+- **Pity**: a rare or better is guaranteed within 10 spins.
+- **Duplicates** refund 1, 2 or 4 BaaBucks, by tier. Collecting the whole set pays a 25 BaaBuck bonus, once.
+- **Saved per player**: the collection, the pity count and your spins. The collection uses `gacha_unlocked_mask`, the same key as the cozy world, so collections carry over within one world.
+- **Prizes**: up to 31, each a single pooled pickup that's either in the machine or out. Unlocked prizes can be spawned from the board. *RBI Pickup Reset* and *RBI Void Catcher* send idle prizes home.
+
 ## Vending machine, caps stash and shop
 
 - **Vending machine**: five slots of four drinks each. Pay from your wallet and a drink drops into the tray for everyone.

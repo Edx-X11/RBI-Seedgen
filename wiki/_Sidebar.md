@@ -14,6 +14,7 @@
 - [[E_DX Studio|Studio]]
 - [[RBI Atmos (weather)|Atmos]]
 - [[RBI BaaBucks|BaaBucks]]
+- [[RBI World Kit|World-Kit]]
 - [[RBI World Tools|World-Tools]]
 
 [Website](https://seeds.etworks.xyz/) · [Source](https://github.com/Edx-X11/seedgen)
