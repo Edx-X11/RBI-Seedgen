@@ -45,11 +45,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
       - name: Generated files are up to date
         run: |
+          pip install --quiet numpy   # for the normal-map reference answers
           python3 vrchat/make_metas.py
           python3 vrchat/make_words.py
           python3 vrchat/tests/make_vectors.py
