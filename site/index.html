@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RBI Seedgen: Minecraft seeds from text, phrases and the seed of the day</title>
+<meta name="description" content="Make Minecraft: Java Edition seeds exactly as the game does: from any text, as a memorable three-word phrase, at random or the seed of the day. Export as txt, JSON, CSV, server.properties or NBT. Free and open source.">
+<meta name="theme-color" content="#0f080c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#efe2e5" media="(prefers-color-scheme: light)">
+<script>try{var t=localStorage.getItem('edx-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="canonical" href="https://seeds.etworks.xyz/">
+<meta property="og:title" content="RBI Seedgen">
+<meta property="og:description" content="Minecraft seeds exactly as the game makes them: from text, as phrases, at random or the seed of the day.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RBI Seedgen">
+<meta property="og:url" content="https://seeds.etworks.xyz/">
+<meta property="og:image" content="https://seeds.etworks.xyz/static/img/icon-256.png">
+<meta name="twitter:card" content="summary">
+<meta name="author" content="Maddie/Matta (E_DX)">
+<link rel="icon" type="image/png" href="static/img/favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="static/img/seedgen.svg">
+<link rel="preload" href="static/fonts/Gelasio.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="static/fonts/SourceSans3.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="static/base.css">
+<link rel="stylesheet" href="static/app.css">
+<link rel="stylesheet" href="static/edx-load.css">
+<script src="static/edx-load.js"></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "WebApplication",
+ "@id": "https://seeds.etworks.xyz/#app",
+ "name": "RBI Seedgen",
+ "description": "Minecraft: Java Edition seeds made exactly as the game makes them: from text, as memorable phrases, at random or the seed of the day, with exports to txt, JSON, CSV, server.properties and NBT. A Java library and command too.",
+ "url": "https://seeds.etworks.xyz/",
+ "applicationCategory": "GameApplication",
+ "operatingSystem": "Any (web browser); Java 21 for the command",
+ "isAccessibleForFree": true,
+ "offers": { "@type": "Offer", "price": "0", "priceCurrency": "GBP" },
+ "license": "https://opensource.org/licenses/MIT",
+ "image": "https://seeds.etworks.xyz/static/img/icon-256.png",
+ "author": { "@type": "Person", "@id": "https://maddie.etworks.xyz/#me", "name": "Maddie/Matta", "alternateName": ["E_DX", "Edx-X11"], "url": "https://maddie.etworks.xyz/" },
+ "publisher": { "@id": "https://maddie.etworks.xyz/#me" },
+ "sameAs": ["https://github.com/Edx-X11/seedgen"]
+}
+</script>
+</head>
+<body>
+<div class="edx-load follow-scheme" aria-hidden="true"><img src="static/edx-logo.png" width="112" height="112" alt=""><p>RBI Seedgen<span>seeds.etworks.xyz</span></p><b><i></i></b></div>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top">
+  <a class="brand" href="./" aria-label="RBI Seedgen home">
+    <img src="static/img/icon-64.png" width="32" height="32" alt="">
+    <span>RBI Seedgen</span>
+  </a>
+  <div class="top-right">
+  <nav aria-label="Site">
+    <a href="#make">Make</a>
+    <a class="wide" href="#vault">Vault</a>
+    <a class="wide" href="#how">How it works</a>
+    <a class="wide" href="#api">API</a>
+    <a class="wide" href="#cli">Command</a>
+    <a href="https://github.com/Edx-X11/seedgen">GitHub</a>
+  </nav>
+  <button class="theme-toggle" type="button" aria-label="Switch to the light theme"><svg class="moon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><svg class="sun" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div>
+    <h1>Seeds for your next Minecraft world.</h1>
+    <p class="lede">Type anything and see the exact seed Minecraft makes from it. Or get a seed you can actually remember, like <code class="phrase-example">misty quiet harbor</code>, or the one seed everyone shares today.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#make">Make a seed</a>
+      <a class="btn btn-quiet" href="#api">Seed of the day API</a>
+    </div>
+    <p class="fine">Free and open source, MIT licence. Uses the same rules as Minecraft: Java Edition, tested on every change. Runs in your browser: nothing is sent anywhere.</p>
+  </div>
+  <aside class="today card" aria-labelledby="today-title">
+    <p class="today-label" id="today-title">Seed of the day <span id="today-date"></span></p>
+    <p class="today-seed mono" id="today-seed">…</p>
+    <div class="row">
+      <button class="btn btn-primary btn-small" type="button" data-copy="#today-seed">Copy</button>
+      <button class="btn btn-quiet btn-small" type="button" id="today-save">Save to vault</button>
+    </div>
+    <p class="note">The same for everyone, everywhere. It changes at midnight UTC.</p>
+  </aside>
+</section>
+
+<section class="block" id="make" aria-labelledby="make-title">
+  <h2 id="make-title">Make a seed</h2>
+  <div class="tabs" role="tablist" aria-label="Kind of seed">
+    <button role="tab" aria-selected="true" aria-controls="p-text" id="t-text">From text</button>
+    <button role="tab" aria-selected="false" aria-controls="p-phrase" id="t-phrase">Phrase</button>
+    <button role="tab" aria-selected="false" aria-controls="p-random" id="t-random">Random</button>
+    <button role="tab" aria-selected="false" aria-controls="p-daily" id="t-daily">Any day</button>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-text" aria-labelledby="t-text">
+    <label class="field" for="text-in">What you'd type in Minecraft's "Seed for the World Generator" box</label>
+    <input type="text" id="text-in" autocomplete="off" spellcheck="false" placeholder="Try your name, a song, a date…" value="RBIndustries">
+    <div class="answer" aria-live="polite">
+      <p class="big mono" id="text-seed"></p>
+      <p class="why" id="text-why"></p>
+      <div class="row"><button class="btn btn-primary btn-small" type="button" data-copy="#text-seed">Copy seed</button><button class="btn btn-quiet btn-small" type="button" id="text-save">Save to vault</button></div>
+    </div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-phrase" aria-labelledby="t-phrase" hidden>
+    <p class="intro">Three words you can tell a friend. Type the phrase exactly as shown, lower case with single spaces, and Minecraft makes the seed beside it.</p>
+    <div class="row"><label class="field inline" for="phrase-n">How many <input type="number" id="phrase-n" min="1" max="50" value="6"></label><button class="btn btn-primary" type="button" id="phrase-go">New phrases</button></div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-random" aria-labelledby="t-random" hidden>
+    <p class="intro">Seeds from your browser's cryptographic random numbers, across the full 64-bit range Minecraft uses.</p>
+    <div class="row"><label class="field inline" for="random-n">How many <input type="number" id="random-n" min="1" max="1000" value="10"></label><button class="btn btn-primary" type="button" id="random-go">New seeds</button></div>
+  </div>
+
+  <div class="panel" role="tabpanel" id="p-daily" aria-labelledby="t-daily" hidden>
+    <p class="intro">The seed of the day for any date: past ones you liked, or plan a world for a birthday.</p>
+    <div class="row"><label class="field inline" for="daily-in">Date <input type="date" id="daily-in"></label><button class="btn btn-primary" type="button" id="daily-go">Show the week</button></div>
+  </div>
+
+  <ol class="results" id="results" aria-live="polite" hidden></ol>
+
+  <div class="export card" id="export" hidden>
+    <label class="field inline" for="fmt">Download these as
+      <select id="fmt">
+        <option value="txt">Text, one per line (.txt)</option>
+        <option value="json">JSON (.json)</option>
+        <option value="csv">Spreadsheet (.csv)</option>
+        <option value="properties">server.properties (.properties)</option>
+        <option value="nbt">Minecraft NBT (.nbt)</option>
+      </select>
+    </label>
+    <button class="btn btn-quiet" type="button" id="dl-results">Download</button>
+  </div>
+</section>
+
+<section class="block" id="vault" aria-labelledby="vault-title">
+  <h2 id="vault-title">Your seed vault</h2>
+  <p class="intro">Seeds you've saved, with a note each, kept in this browser only. Nothing leaves your computer.</p>
+  <ol class="results vault" id="vault-list"></ol>
+  <p class="note" id="vault-empty">Nothing saved yet. Press <strong>Save</strong> on any seed.</p>
+  <div class="row" id="vault-actions" hidden>
+    <label class="field inline" for="vfmt">Download the vault as
+      <select id="vfmt"><option value="json">JSON</option><option value="txt">Text</option><option value="csv">Spreadsheet</option><option value="properties">server.properties</option><option value="nbt">Minecraft NBT</option></select>
+    </label>
+    <button class="btn btn-quiet" type="button" id="dl-vault">Download</button>
+  </div>
+</section>
+
+<section class="block split" id="how" aria-labelledby="how-title">
+  <div>
+    <h2 id="how-title">How Minecraft reads a seed</h2>
+    <ul class="ticks">
+      <li><strong>Spaces at either end are ignored.</strong> Ordinary spaces, tabs and new lines are trimmed. A no-break space isn't, so it changes the seed.</li>
+      <li><strong>A whole number is used as it is,</strong> from −9,223,372,036,854,775,808 to 9,223,372,036,854,775,807. That includes digits from other scripts, like ٤٢ or full-width １２３.</li>
+      <li><strong>Anything else is hashed</strong> with Java's <code>String.hashCode()</code>, so text only ever makes one of about 4.3 billion seeds. Capitals, spaces and punctuation all count: <code>Glacier</code> and <code>glacier</code> are different worlds.</li>
+      <li><strong>An empty box means a random seed.</strong></li>
+    </ul>
+    <p class="note">This is how Minecraft: Java Edition works. Bedrock Edition reads text seeds its own way, so use number seeds there.</p>
+  </div>
+  <div>
+    <h2>Use it on a server</h2>
+    <p>Put the seed in <code>server.properties</code> before the world is first made. A seed does nothing to a world that already exists.</p>
+    <pre class="code"><span class="c"># server.properties</span>
+<span class="k">level-seed</span>=<span class="n" id="props-seed">-1002832564</span>
+<span class="k">level-name</span>=<span class="s">world</span></pre>
+    <p class="note">Running a server? <a href="https://mc.etworks.xyz/">EDX Screen Terminal Plus</a> is a panel for it, and <a href="https://rbi.etworks.xyz/">RBI Archive</a> backs worlds up.</p>
+  </div>
+</section>
+
+<section class="block" id="api" aria-labelledby="api-title">
+  <h2 id="api-title">Seed of the day API</h2>
+  <p class="intro">Plain JSON files, free to use from anywhere: a Discord bot, a server plugin, a stream overlay. No key needed. Seeds are strings so no digits are lost.</p>
+  <div class="split">
+    <pre class="code"><span class="c"># today's seed (changes at 00:00 UTC)</span>
+GET <a href="api/today.json">https://seeds.etworks.xyz/api/today.json</a>
+
+<span class="c"># any day from 60 days ago to a year ahead</span>
+GET https://seeds.etworks.xyz/api/daily/<span class="n">2026-12-25</span>.json
+
+<span class="c"># what's there</span>
+GET <a href="api/index.json">https://seeds.etworks.xyz/api/index.json</a></pre>
+    <pre class="code">{
+  <span class="k">"date"</span>: <span class="s">"2026-12-14"</span>,
+  <span class="k">"seed"</span>: <span class="s">"1054040575952269448"</span>,
+  <span class="k">"url"</span>: <span class="s">"https://seeds.etworks.xyz/api/daily/2026-12-14.json"</span>
+}</pre>
+  </div>
+  <p class="note">Every seed comes from a rule, so you can work any day out yourself: the first 8 bytes of SHA-256 of <code>rbi-seedgen:daily:</code> followed by the date, read as a signed 64-bit number.</p>
+</section>
+
+<section class="block" id="cli" aria-labelledby="cli-title">
+  <h2 id="cli-title">The command and the Java library</h2>
+  <p class="intro">The same seeds in a terminal, or inside your own Java 21 project. One small jar, with no dependencies.</p>
+  <div class="split">
+    <pre class="code"><span class="c">$</span> java -jar seedgen.jar text Glacier
+<span class="s">1772835215</span>
+<span class="c">$</span> java -jar seedgen.jar phrase 2
+<span class="s">foggy lunar orchard	2143947441</span>
+<span class="c">$</span> java -jar seedgen.jar today
+<span class="c">$</span> java -jar seedgen.jar export nbt 50 --out seeds.nbt</pre>
+    <div>
+      <p id="release-line" class="release-line">Checking GitHub for the newest release…</p>
+      <p>Or build it yourself with a Java 21 JDK:</p>
+      <pre class="code">git clone https://github.com/Edx-X11/seedgen
+cd seedgen && ./build.sh</pre>
+      <p class="note">In code: <code>Seeds.fromText("Glacier")</code>, <code>Seeds.phrase()</code>, <code>Seeds.daily(LocalDate.now())</code> and <code>Export.write(Format.NBT, entries)</code>.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div>
+    <img src="static/img/icon-64.png" width="28" height="28" alt="">
+    <span>RBI Seedgen, made by <a href="https://maddie.etworks.xyz/">Maddie/Matta (E_DX)</a> for RB Industries. Themed with <a href="https://rose.etworks.xyz/">E_DX Rose</a>. Not affiliated with Mojang or Microsoft.</span>
+  </div>
+  <div class="foot-links">
+    <a href="https://github.com/Edx-X11/seedgen">Source</a>
+    <a href="https://github.com/Edx-X11/seedgen/issues">Issues</a>
+    <a href="https://github.com/Edx-X11/seedgen/blob/main/LICENSE">MIT licence</a>
+  </div>
+  <nav class="foot-more" aria-label="More by E_DX">More by E_DX:
+    <a href="https://mc.etworks.xyz/">EDX Screen Terminal Plus</a>,
+    <a href="https://rbi.etworks.xyz/">RBI Archive</a>,
+    <a href="https://days.etworks.xyz/">EDX Days</a>,
+    <a href="https://guess.etworks.xyz/">Daily Baa</a>,
+    <a href="https://arcade.etworks.xyz/">EDX Terminal Arcade</a>,
+    <a href="https://etworks.xyz/">everything on etworks.xyz</a> and
+    <a href="https://maddie.etworks.xyz/">the portfolio</a>.</nav>
+</footer>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="static/seedgen.js" defer></script>
+<script src="static/app.js" defer></script>
+<script src="static/theme.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+name: Release
+
+# When a release is published (Releases > Draft a new release, tag like v1.0.0), builds seedgen with that version,
+# tests it and attaches seedgen-<version>.jar and its SHA-256 to the release.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and test
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          ./build.sh "$v"
+          cp build/seedgen.jar "seedgen-$v.jar"
+          sha256sum "seedgen-$v.jar" > SHA256SUMS.txt
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" seedgen-*.jar SHA256SUMS.txt --clobber

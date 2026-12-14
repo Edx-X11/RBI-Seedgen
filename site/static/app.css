@@ -1,0 +1,34 @@
+/* RBI Seedgen: the seed tool, results and vault. Uses base.css's E_DX Rose / Rose Dawn colours. */
+.mono { font-family: var(--mono); }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.field.inline { display: inline-grid; }
+.field.inline input[type=number] { width: 7.5em; }
+.today { display: grid; gap: 10px; padding: 26px 28px; border-color: var(--night4);
+  background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--clear) 10%, var(--night1)), var(--night1)); }
+.today-label { margin: 0; color: var(--rose); font: 600 1.05rem var(--serif); }
+.today-label span { color: var(--fog); font: 400 0.95rem var(--sans); margin-left: 6px; }
+.today-seed { margin: 0; font-size: clamp(1.3rem, 3.2vw, 2rem); color: var(--bright); word-break: break-all; letter-spacing: 0.02em; }
+.today .note { margin: 0; }
+.panel { max-width: 760px; }
+.panel[hidden] { display: none; }
+.answer { margin-top: 18px; display: grid; gap: 8px; }
+.big { font-size: clamp(1.6rem, 4vw, 2.4rem); color: var(--bright); margin: 0; word-break: break-all; }
+.why { margin: 0; color: var(--dim); }
+.why b { color: var(--ink); }
+.results { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 8px; max-width: 900px; }
+.results[hidden] { display: none; }
+.results li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center;
+  background: var(--night1); border: 1px solid var(--night3); border-radius: 10px; padding: 10px 12px 10px 16px; }
+.results .seed { font: 1.08rem var(--mono); color: var(--bright); word-break: break-all; }
+.results .from { grid-column: 1; color: var(--dim); font-size: 0.95rem; }
+.results .from code { color: var(--clear); background: none; padding: 0; }
+.results .acts { grid-row: span 2; grid-column: 2; display: flex; gap: 6px; }
+.results .acts button { min-height: 40px; }
+.vault .noteinput { grid-column: 1 / -1; }
+.vault .noteinput input { min-height: 38px; font-size: 0.95rem; }
+.export { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 16px; max-width: 900px; }
+#vault-actions { margin-top: 14px; }
+@media (max-width: 640px) {
+  .results li { grid-template-columns: 1fr; }
+  .results .acts { grid-row: auto; grid-column: 1; }
+}

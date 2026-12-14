@@ -1,0 +1,8 @@
+{
+  "generator": "RBI Seedgen",
+  "seeds": [
+    { "seed": "-4593733474930919970" },
+    { "seed": "99162322", "from": "Māddie said \"hi\"\n🐑\u0000" },
+    { "seed": "-9223372036854775808", "from": "misty quiet harbor" }
+  ]
+}
