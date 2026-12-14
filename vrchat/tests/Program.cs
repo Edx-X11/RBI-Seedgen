@@ -32,6 +32,8 @@ internal static class Program
         Run("Studio: normal maps and blur match numpy", Normals);
         Run("Studio: matcaps, toon steps and colours", Studio);
         Run("Persistence: the save format matches Python and reads back", Saves);
+        Run("Atmos: weather amounts, blends and the daily schedule", Weather);
+        Run("World Tools: LOD simplification and switch heights", Lods);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -411,6 +413,113 @@ internal static class Program
         Check(ColorRules.ParseHex("#fff").All(v => v == 1f) && ColorRules.ParseHex("#ggg") == null && ColorRules.ParseHex("12345") == null && ColorRules.ParseHex(null) == null, "short, bad and missing hex");
         Check(ColorRules.HsvToRgb(1.25f, 1f, 1f).SequenceEqual(ColorRules.HsvToRgb(0.25f, 1f, 1f)), "hue wraps round");
         Check(ColorRules.HsvToRgb(-0.75f, 1f, 1f).SequenceEqual(ColorRules.HsvToRgb(0.25f, 1f, 1f)), "negative hue wraps too");
+    }
+
+    private static void Weather()
+    {
+        for (int w = 0; w < RBI.Atmos.WeatherRules.Count; w++)
+        {
+            Check(RBI.Atmos.WeatherRules.Name(w).Length > 0, "weather " + w + " has a name");
+            for (int c = 0; c < RBI.Atmos.WeatherRules.Channels; c++)
+            {
+                float a = RBI.Atmos.WeatherRules.Amount(w, c);
+                Check(a >= 0f && a <= 1f, $"amount {w}/{c} in 0..1");
+                for (int to = 0; to < RBI.Atmos.WeatherRules.Count; to++)
+                {
+                    Check(RBI.Atmos.WeatherRules.Blend(w, to, c, 0f) == a, "a blend starts at its first weather");
+                    Check(Math.Abs(RBI.Atmos.WeatherRules.Blend(w, to, c, 1f) - RBI.Atmos.WeatherRules.Amount(to, c)) < 1e-6, "a blend ends at its second weather");
+                    float mid = RBI.Atmos.WeatherRules.Blend(w, to, c, 0.5f), b = RBI.Atmos.WeatherRules.Amount(to, c);
+                    Check(mid >= Math.Min(a, b) - 1e-6 && mid <= Math.Max(a, b) + 1e-6, "a blend stays between its ends");
+                }
+            }
+        }
+        Check(RBI.Atmos.WeatherRules.Amount(-1, 0) == 0f && RBI.Atmos.WeatherRules.Amount(0, 99) == 0f, "out-of-range amounts are 0");
+        Check(RBI.Atmos.WeatherRules.Amount(RBI.Atmos.WeatherRules.Storm, RBI.Atmos.WeatherRules.Lightning) >= 0.5f, "storms have lightning");
+        Check(RBI.Atmos.WeatherRules.Pick(new[] { 0, 3, 2 }, 0) == 1 && RBI.Atmos.WeatherRules.Pick(new[] { 0, 3, 2 }, 4) == 2, "Pick follows the weights");
+        int snowOutOfSeason = 0, neon = 0, days = 0;
+        var seen = new HashSet<int>();
+        for (int i = 0; i < 730; i++)
+        {
+            var d = new DateTime(2026, 1, 1).AddDays(i);
+            int[] h = RBI.Atmos.WeatherRules.Day("test:weather", d.Year, d.Month, d.Day);
+            int[] again = RBI.Atmos.WeatherRules.Day("test:weather", d.Year, d.Month, d.Day);
+            Check(h.Length == 24 && h.SequenceEqual(again), "a day's schedule is 24 hours and repeats");
+            bool winter = d.Month == 12 || d.Month <= 2;
+            for (int k = 0; k < 24; k++)
+            {
+                Check(h[k] >= 0 && h[k] < RBI.Atmos.WeatherRules.Count, "scheduled weather is valid");
+                if (k % 2 == 1) Check(h[k] == h[k - 1], "weather holds for two hours");
+                if (h[k] == RBI.Atmos.WeatherRules.Snow && !winter && (k == 0 || h[k - 1] != RBI.Atmos.WeatherRules.Snow)) snowOutOfSeason++;
+                if (h[k] == RBI.Atmos.WeatherRules.NeonRain) neon++;
+                seen.Add(h[k]);
+            }
+            days++;
+        }
+        Check(snowOutOfSeason == 0, "no snow starts outside winter: " + snowOutOfSeason);
+        Check(neon == 0, "neon rain is never scheduled (worlds choose it)");
+        Check(seen.Count >= 6, "the schedule uses most weathers: " + seen.Count);
+        Check(!RBI.Atmos.WeatherRules.Day("a", 2026, 6, 1).SequenceEqual(RBI.Atmos.WeatherRules.Day("b", 2026, 6, 1)) ||
+              !RBI.Atmos.WeatherRules.Day("a", 2026, 6, 2).SequenceEqual(RBI.Atmos.WeatherRules.Day("b", 2026, 6, 2)), "schedule names give different weather");
+        for (int i = 0; i <= 10; i++) { float t = RBI.Atmos.WeatherRules.NextLightning(i / 10f); Check(t >= 6f && t <= 20f, "lightning gap " + t); }
+    }
+
+    private static void Lods()
+    {
+        // a wavy grid: n x n quads
+        const int N = 40;
+        var xyz = new List<float>();
+        for (int y = 0; y <= N; y++) for (int x = 0; x <= N; x++) { xyz.Add(x * 0.1f); xyz.Add((float)Math.Sin(x * 0.3) * 0.2f); xyz.Add(y * 0.1f); }
+        var tris = new List<int>();
+        for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+        {
+            int i = y * (N + 1) + x;
+            tris.AddRange(new[] { i, i + N + 1, i + 1, i + 1, i + N + 1, i + N + 2 });
+        }
+        float[] p = xyz.ToArray();
+        int[] t = tris.ToArray();
+        int full = t.Length / 3;
+        int prev = int.MaxValue;
+        foreach (float keep in new[] { 0.5f, 0.2f, 0.05f })
+        {
+            int cells = RBI.WorldTools.LodRules.CellsFor(full, keep);
+            int[] remap; int count;
+            int[] s = RBI.WorldTools.LodRules.Simplify(p, t, cells, out remap, out count);
+            int got = s.Length / 3;
+            Check(got > 0 && got < full, $"keep {keep}: {got} of {full} triangles");
+            Check(got < prev, "less kept, fewer triangles");
+            prev = got;
+            Check(got > full * keep * 0.3 && got < full * keep * 2.5, $"keep {keep} lands near its target ({got})");
+            Check(remap.Length == p.Length / 3 && remap.All(r => r >= 0 && r < count), "every vertex maps to a new one");
+            bool degenerate = false, dup = false;
+            var tri = new HashSet<string>();
+            for (int k = 0; k < s.Length; k += 3)
+            {
+                Check(s[k] < count && s[k + 1] < count && s[k + 2] < count, "indices in range");
+                if (s[k] == s[k + 1] || s[k + 1] == s[k + 2] || s[k] == s[k + 2]) degenerate = true;
+                int a = s[k], b = s[k + 1], c = s[k + 2];
+                int m = Math.Min(a, Math.Min(b, c));
+                string key = m == a ? $"{a},{b},{c}" : m == b ? $"{b},{c},{a}" : $"{c},{a},{b}";
+                if (!tri.Add(key)) dup = true;
+            }
+            Check(!degenerate, "no collapsed triangles");
+            Check(!dup, "no repeated triangles");
+            float[] avg = RBI.WorldTools.LodRules.Average(p, 3, remap, count);
+            bool inside = true;
+            for (int k = 0; k < count; k++)
+                if (avg[k * 3] < -1e-4 || avg[k * 3] > N * 0.1f + 1e-4 || Math.Abs(avg[k * 3 + 1]) > 0.2001f) inside = false;
+            Check(inside, "merged vertices stay inside the mesh's bounds");
+        }
+        int[] r2; int c2;
+        int[] same = RBI.WorldTools.LodRules.Simplify(p, t, 100000, out r2, out c2);
+        Check(same.Length == t.Length && c2 == p.Length / 3, "a fine grid keeps the mesh as it is");
+        Check(RBI.WorldTools.LodRules.CellsFor(10000, 0.5f) > RBI.WorldTools.LodRules.CellsFor(10000, 0.1f), "more kept, more cells");
+        foreach (int levels in new[] { 2, 3, 4, 6 })
+        {
+            float[] h = RBI.WorldTools.LodRules.Heights(levels, 0.5f, 0.015f);
+            Check(h.Length == levels && Math.Abs(h[levels - 1] - 0.015f) < 1e-6, "the last level is the cull height");
+            for (int k = 1; k < levels; k++) Check(h[k] < h[k - 1], $"heights go down ({levels} levels)");
+            Check(h[0] <= 1f, "first height on screen");
+        }
     }
 
     private static void Saves()

@@ -22,6 +22,8 @@
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXRandom.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXId.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Persistence/RBIStateCodec.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Atmos/Runtime/WeatherRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/World Tools/Editor/LodRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedWords.cs" />
   </ItemGroup>
