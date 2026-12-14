@@ -31,6 +31,7 @@ internal static class Program
         Run("Perlin noise matches Perlin's reference code", Noise);
         Run("Studio: normal maps and blur match numpy", Normals);
         Run("Studio: matcaps, toon steps and colours", Studio);
+        Run("Persistence: the save format matches Python and reads back", Saves);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -410,5 +411,42 @@ internal static class Program
         Check(ColorRules.ParseHex("#fff").All(v => v == 1f) && ColorRules.ParseHex("#ggg") == null && ColorRules.ParseHex("12345") == null && ColorRules.ParseHex(null) == null, "short, bad and missing hex");
         Check(ColorRules.HsvToRgb(1.25f, 1f, 1f).SequenceEqual(ColorRules.HsvToRgb(0.25f, 1f, 1f)), "hue wraps round");
         Check(ColorRules.HsvToRgb(-0.75f, 1f, 1f).SequenceEqual(ColorRules.HsvToRgb(0.25f, 1f, 1f)), "negative hue wraps too");
+    }
+
+    private static void Saves()
+    {
+        int rows = 0;
+        foreach (var r in Rows("vrchat/tests/vectors/saves.tsv"))
+        {
+            string[] keys = r[0] == "\\e" ? new string[0] : Unescape(r[0]).Split('|');
+            // "\\e" is an empty field: no values, or one empty value when there's one key
+            string[] values = r[1] == "\\e" ? (keys.Length == 1 ? new[] { "" } : new string[0]) : Unescape(r[1]).Split('|');
+            Equal(keys.Length, values.Length, "as many values as keys");
+            string want = Unescape(r[2]);
+            Equal(want, RBIStateCodec.Encode(keys, values, keys.Length), "save text for " + r[0]);
+            int n = RBIStateCodec.Count(want);
+            Equal(keys.Length, n, "entry count");
+            string[] k2 = new string[n], v2 = new string[n];
+            Equal(n, RBIStateCodec.Decode(want, k2, v2), "entries read");
+            Check(k2.SequenceEqual(keys) && v2.SequenceEqual(values), "keys and values read back for " + r[0]);
+            for (int i = 0; i < n; i++) Equal(values[i], RBIStateCodec.Find(want, keys[i], "?"), "Find " + keys[i]);
+            rows++;
+        }
+        Equal(120, rows, "save rows");
+        Equal("fallback", RBIStateCodec.Find("not a save", "x", "fallback"), "a broken save finds nothing");
+        Equal(0, RBIStateCodec.Count(null), "no save");
+        Equal("rbi1", RBIStateCodec.Encode(new[] { "", null }, new[] { "a", "b" }, 2), "entries without keys are left out");
+        Check(RBIStateCodec.ParseInts("12,-5,x,7", 5).SequenceEqual(new[] { 12, -5, 0, 7, 0 }), "ParseInts copes with junk and missing numbers");
+        var rng = new Random(4);
+        for (int i = 0; i < 2000; i++)
+        {
+            float px = (float)(rng.NextDouble() * 2000 - 1000), py = (float)(rng.NextDouble() * 200 - 100), pz = (float)(rng.NextDouble() * 2000 - 1000);
+            var q = System.Numerics.Quaternion.Normalize(new System.Numerics.Quaternion((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f));
+            string pose = RBIStateCodec.Pose(px, py, pz, q.X, q.Y, q.Z, q.W);
+            Check(!pose.Contains(".") && pose.Split(',').Length == 7, "a pose is 7 whole numbers: " + pose);
+            float[] back = RBIStateCodec.ParsePose(pose);
+            Check(Math.Abs(back[0] - px) < 0.0011f && Math.Abs(back[1] - py) < 0.0011f && Math.Abs(back[2] - pz) < 0.0011f, "position back to the millimetre");
+            Check(Math.Abs(back[3] - q.X) < 0.0002f && Math.Abs(back[6] - q.W) < 0.0002f, "rotation back closely");
+        }
     }
 }

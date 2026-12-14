@@ -9,5 +9,6 @@ namespace UnityEngine
         public static float Abs(float v) => System.Math.Abs(v);
         public static float Max(float a, float b) => a > b ? a : b;
         public static float Min(float a, float b) => a < b ? a : b;
+        public static int RoundToInt(float f) => (int)System.Math.Round(f, System.MidpointRounding.ToEven);
     }
 }

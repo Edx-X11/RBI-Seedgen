@@ -251,3 +251,21 @@ with open(os.path.join(HERE, "colors.tsv"), "w", encoding="utf-8", newline="\n")
         r, g, b = colorsys.hsv_to_rgb(hh, ss, vv)
         f.write("%.6f\t%.6f\t%.6f\t%.6f\t%.6f\t%.6f\t#%02X%02X%02X\n" % (hh, ss, vv, r, g, b, int(r * 255 + 0.5), int(g * 255 + 0.5), int(b * 255 + 0.5)))
 print("studio written")
+
+# ---------------------------------------------------------------- RBI Persistence: the save format
+
+
+def pesc(s):
+    return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+
+
+with open(os.path.join(HERE, "saves.tsv"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("# A save as keys and values (escaped as in sha256.tsv, joined by |), then the saved text (escaped).\n")
+    alphabet = "abcXYZ019 /-_.\t\n\\☔é🐑,"
+    for _ in range(120):
+        n = rng.randint(0, 6)
+        keys = ["".join(rng.choice(alphabet) for _ in range(rng.randint(1, 12))) for _ in range(n)]
+        values = ["".join(rng.choice(alphabet) for _ in range(rng.randint(0, 20))) for _ in range(n)]
+        text = "rbi1" + "".join("\n" + pesc(k) + "\t" + pesc(v) for k, v in zip(keys, values))
+        f.write("%s\t%s\t%s\n" % (esc("|".join(keys)) if keys else "\\e", esc("|".join(values)) if values else "\\e", esc(text)))
+print("saves written")

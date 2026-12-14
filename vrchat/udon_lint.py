@@ -63,7 +63,8 @@ def main():
             if STATIC_FIELD.match(line) and " const " not in line:
                 problems.append("%s:%d: static field (UdonSharp rejects them; use const, a parameter or an instance field)" % (rel, n))
         behaviour = re.search(r"class\s+(\w+)\s*:\s*UdonSharpBehaviour", code)
-        if behaviour and "UdonBehaviourSyncMode" not in code:
+        abstract = re.search(r"abstract\s+class\s+\w+\s*:\s*UdonSharpBehaviour", code)
+        if behaviour and not abstract and "UdonBehaviourSyncMode" not in code:
             problems.append("%s: %s has no [UdonBehaviourSyncMode(...)]" % (rel, behaviour.group(1)))
         for m in re.finditer(r"public\s+(override\s+)?void\s+(\w+)\s*\(\s*\)", code):
             name = m.group(2)

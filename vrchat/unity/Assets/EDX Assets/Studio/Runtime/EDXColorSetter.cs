@@ -11,7 +11,9 @@
 // so materials are never copied or changed on disk; texture swatches swap the object's material.
 //
 // For your own scripts: setter._PaintTarget(index) paints with the current choice; setter.colors[index] is a
-// target's colour (alpha 0: not painted). Listeners get _OnPainted.
+// target's colour (alpha 0: not painted). Listeners get _OnPainted. To keep the paint between visits, add
+// RBIPersistentPaint (saved by E_DX Udon Core's Persistence Data Broker). With CommonRBI installed, an AccessControl
+// can decide who may paint.
 using UdonSharp;
 using UnityEngine;
 using UnityEngine.UI;
@@ -42,6 +44,10 @@ namespace RBI.Studio
         [Header("Rules")]
         [Tooltip("Only the instance owner can paint (everyone still sees it).")]
         public bool onlyInstanceOwner;
+#if COMMON_RBI
+        [Tooltip("Optional, with CommonRBI installed: only players this AccessControl lets in can paint.")]
+        public RBI.AccessControl accessControl;
+#endif
 
         [Header("Events")]
         public UdonBehaviour[] listeners;
@@ -127,7 +133,7 @@ namespace RBI.Studio
         public void _PaintTarget(int index)
         {
             if (targets == null || index < 0 || index >= targets.Length) return;
-            if (onlyInstanceOwner && !Networking.IsInstanceOwner) return;
+            if (!MayPaint()) return;
             if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
             undoIndex = index;
             undoColor = colors[index];
@@ -142,7 +148,7 @@ namespace RBI.Studio
         public void _Undo()
         {
             if (undoIndex < 0 || targets == null || undoIndex >= targets.Length) return;
-            if (onlyInstanceOwner && !Networking.IsInstanceOwner) return;
+            if (!MayPaint()) return;
             if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
             colors[undoIndex] = undoColor;
             materials[undoIndex] = undoMaterial;
@@ -153,7 +159,7 @@ namespace RBI.Studio
 
         public void _ResetAll()
         {
-            if (onlyInstanceOwner && !Networking.IsInstanceOwner) return;
+            if (!MayPaint()) return;
             if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
             for (int i = 0; i < colors.Length; i++) { colors[i] = new Color(0f, 0f, 0f, 0f); materials[i] = -1; }
             undoIndex = -1;
@@ -164,6 +170,27 @@ namespace RBI.Studio
         public override void OnDeserialization()
         {
             ApplyAll();
+        }
+
+        /// Puts saved paint back (RBIPersistentPaint calls this on the keeper's machine) and syncs it.
+        public void _RestorePaint(Color[] savedColors, int[] savedMaterials)
+        {
+            if (savedColors == null || savedMaterials == null) return;
+            if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
+            for (int i = 0; i < colors.Length && i < savedColors.Length; i++) colors[i] = savedColors[i];
+            for (int i = 0; i < materials.Length && i < savedMaterials.Length; i++) materials[i] = savedMaterials[i];
+            undoIndex = -1;
+            ApplyAll();
+            RequestSerialization();
+        }
+
+        private bool MayPaint()
+        {
+            if (onlyInstanceOwner && !Networking.IsInstanceOwner) return false;
+#if COMMON_RBI
+            if (accessControl != null && !accessControl._LocalHasAccess()) return false;
+#endif
+            return true;
         }
 
         // ---------------------------------------------------------------- showing
