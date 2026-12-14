@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the world tools' plain C# rules (the same files Unity and UdonSharp compile) as an ordinary .NET
+       program and checks them against the reference answers. Run: dotnet run --project vrchat/tests -- . -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXHash.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXDaily.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXRandom.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedWords.cs" />
+  </ItemGroup>
+</Project>

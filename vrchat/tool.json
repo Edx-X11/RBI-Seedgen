@@ -1,0 +1,10 @@
+{
+  "pages": "https://seeds.etworks.xyz",
+  "listingName": "E_DX: Udon Core and RBI Seed Board",
+  "listingId": "xyz.etworks.seeds.vpm",
+  "alsoList": [],
+  "packages": [
+    { "name": "com.edx-x11.udoncore", "folder": "Core", "unitypackage": "EDX-Udon-Core.unitypackage" },
+    { "name": "com.edx-x11.seedboard", "folder": "Seed Board", "unitypackage": "RBI-Seed-Board.unitypackage" }
+  ]
+}

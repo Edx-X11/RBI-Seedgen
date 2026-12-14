@@ -1,0 +1,106 @@
+"""Checks the world scripts for C# that UdonSharp can't compile or that fails silently in VRChat (no Unity needed).
+
+Runtime scripts (everything under vrchat/unity/Assets that is not in an Editor folder) must not use:
+List/Dictionary/HashSet/Queue/Stack, LINQ, lambdas, try/catch/throw, async/await/yield, interfaces, delegates/events,
+static fields (static methods and const are fine), AddListener, or Debug.Log inside Update.
+Each UdonSharpBehaviour must declare its sync mode. Every event name an editor builder wires to a button
+("_Something") must exist as a public parameterless method in the tool's scripts, and every public parameterless
+method that isn't a Unity or VRChat event must start with "_" (so other players can't call it over the network).
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ASSETS = os.path.join(HERE, "unity", "Assets")
+
+BLOCKED = [
+    (r"\b(List|Dictionary|HashSet|Queue|Stack|IEnumerable|IList)\s*<", "generic collections (use arrays or DataList)"),
+    (r"\busing\s+System\.Linq\b", "LINQ"),
+    (r"\.(Where|Select|OrderBy|Any|All|First|ToList|ToArray)\s*\(", "LINQ calls"),
+    (r"=>", "lambdas and => members"),
+    (r"\b(try|catch|finally|throw)\b", "exceptions"),
+    (r"\b(async|await|yield)\b", "async and coroutines"),
+    (r"\bStartCoroutine\b", "coroutines"),
+    (r"\binterface\s+\w", "interfaces"),
+    (r"\b(delegate|event)\s+\w", "delegates and C# events"),
+    (r"\.AddListener\s*\(", "AddListener (wire OnClick to SendCustomEvent in the editor)"),
+    (r"\bSystem\.(IO|Net|Threading|Reflection)\b", "System.IO/Net/Threading/Reflection"),
+    (r"\bgoto\b", "goto"),
+]
+STATIC_FIELD = re.compile(r"^\s*(public|private|internal|protected)?\s*(readonly\s+)?static\s+(readonly\s+)?[\w\[\]<>,\.]+\s+\w+\s*(=|;)")
+UNITY_EVENTS = {"Start", "Update", "LateUpdate", "FixedUpdate", "PostLateUpdate", "Awake", "OnEnable", "OnDisable", "OnDestroy",
+                "Interact", "OnDeserialization", "OnPreSerialization", "OnPlayerRestored", "OnValidate"}
+
+
+def strip(code):
+    code = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), code, flags=re.S)
+    code = re.sub(r"//[^\n]*", "", code)
+    code = re.sub(r'@"(?:[^"]|"")*"', '""', code)
+    return re.sub(r'"(?:\\.|[^"\\\n])*"', '""', code)
+
+
+def runtime_files():
+    for dirpath, dirnames, filenames in os.walk(ASSETS):
+        dirnames[:] = [d for d in dirnames if d != "Editor" and not d.endswith("~")]
+        for f in sorted(filenames):
+            if f.endswith(".cs"):
+                yield os.path.join(dirpath, f)
+
+
+def main():
+    problems = []
+    publics = {}
+    for path in runtime_files():
+        rel = os.path.relpath(path, HERE)
+        raw = open(path, encoding="utf-8").read()
+        code = strip(raw)
+        tool = os.path.relpath(path, os.path.join(ASSETS, "EDX Assets")).split(os.sep)[0]
+        for n, line in enumerate(code.split("\n"), 1):
+            for pattern, what in BLOCKED:
+                if re.search(pattern, line):
+                    problems.append("%s:%d: %s" % (rel, n, what))
+            if STATIC_FIELD.match(line) and " const " not in line:
+                problems.append("%s:%d: static field (UdonSharp rejects them; use const, a parameter or an instance field)" % (rel, n))
+        behaviour = re.search(r"class\s+(\w+)\s*:\s*UdonSharpBehaviour", code)
+        if behaviour and "UdonBehaviourSyncMode" not in code:
+            problems.append("%s: %s has no [UdonBehaviourSyncMode(...)]" % (rel, behaviour.group(1)))
+        for m in re.finditer(r"public\s+(override\s+)?void\s+(\w+)\s*\(\s*\)", code):
+            name = m.group(2)
+            publics.setdefault(tool, set()).add(name)
+            if behaviour and not m.group(1) and not name.startswith("_") and name not in UNITY_EVENTS:
+                problems.append("%s: public %s() can be called by any player over the network; name it _%s" % (rel, name, name))
+        for m in re.finditer(r"void\s+(Update|LateUpdate|FixedUpdate|PostLateUpdate)\s*\(\s*\)\s*\{", code):
+            depth, i = 1, m.end()
+            while depth and i < len(code):
+                depth += {"{": 1, "}": -1}.get(code[i], 0)
+                i += 1
+            if "Debug.Log" in code[m.end():i]:
+                problems.append("%s: Debug.Log inside %s (VRChat drops it and it allocates every frame)" % (rel, m.group(1)))
+    # buttons wired in editor builders must reach a real method
+    for dirpath, dirnames, filenames in os.walk(ASSETS):
+        if os.path.basename(dirpath) != "Editor":
+            continue
+        for f in filenames:
+            if not f.endswith(".cs"):
+                continue
+            path = os.path.join(dirpath, f)
+            tool = os.path.relpath(path, os.path.join(ASSETS, "EDX Assets")).split(os.sep)[0]
+            raw = re.sub(r"//[^\n]*", "", open(path, encoding="utf-8").read())
+            wired = set()
+            for line in raw.split("\n"):
+                if re.search(r"\b(Btn|Input|Toggle|Wire)\s*\(|SendCustomEvent", line):
+                    wired.update(re.findall(r'"(_[A-Z]\w*)"', line))
+            for name in sorted(wired):
+                if name not in publics.get(tool, set()) and name not in publics.get("Core", set()):
+                    problems.append("%s: wires \"%s\" but no script in %s has public void %s()" % (os.path.relpath(path, HERE), name, tool, name))
+    for p in problems:
+        print(p)
+    count = sum(1 for _ in runtime_files())
+    if problems:
+        sys.exit("%d problem(s) in %d world script(s)" % (len(problems), count))
+    print("Udon check: %d world script(s), no problems" % count)
+
+
+if __name__ == "__main__":
+    main()

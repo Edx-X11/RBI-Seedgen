@@ -38,3 +38,26 @@ jobs:
         with:
           name: seedgen-jar
           path: build/seedgen.jar
+
+  vrchat:
+    # The VRChat packages (E_DX Udon Core and the RBI Seed Board): their plain C# rules compiled and tested with
+    # .NET against Python's and the spec/ answers, a check for C# that UdonSharp can't compile, and the packages built.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Generated files are up to date
+        run: |
+          python3 vrchat/make_metas.py
+          python3 vrchat/make_words.py
+          python3 vrchat/tests/make_vectors.py
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+      - name: Udon check
+        run: python3 vrchat/udon_lint.py
+      - name: Build the VCC packages and .unitypackages
+        run: python3 vrchat/build.py all
+      - name: Test the C# rules
+        run: dotnet run --project vrchat/tests -c Release -- .
