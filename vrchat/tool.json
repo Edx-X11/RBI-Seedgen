@@ -1,6 +1,6 @@
 {
   "pages": "https://seeds.etworks.xyz",
-  "listingName": "E_DX: Udon Core, Studio, Atmos, World Tools and RBI Seed Board",
+  "listingName": "E_DX: Udon Core, Studio, Atmos, BaaBucks, World Tools and RBI Seed Board",
   "listingId": "xyz.etworks.seeds.vpm",
   "alsoList": [],
   "packages": [
@@ -28,6 +28,11 @@
       "name": "com.edx-x11.worldtools",
       "folder": "World Tools",
       "unitypackage": "RBI-World-Tools.unitypackage"
+    },
+    {
+      "name": "com.edx-x11.baabucks",
+      "folder": "BaaBucks",
+      "unitypackage": "RBI-BaaBucks.unitypackage"
     }
   ]
 }

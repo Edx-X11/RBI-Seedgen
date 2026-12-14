@@ -1,0 +1,15 @@
+{
+  "name": "com.edx-x11.baabucks",
+  "displayName": "RBI BaaBucks",
+  "version": "1.0.0",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.baabucks-1.0.0.zip",
+  "unity": "2022.3",
+  "description": "BaaBucks for VRChat worlds by E_DX: Baa Drinks (five original bottles with labels, caps and liquid that stays level and sloshes), a vending machine, a caps stash, shop items to buy and unlock, and daily visit bonuses with streaks. Balances live in each player's PlayerData through Udon Core's RBI Wallet, shared with any script using the same key. A fun counter for cosmetic things, not a secure economy. Find it under EDX Assets > BaaBucks.",
+  "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
+  "license": "MIT",
+  "licensesUrl": "https://github.com/Edx-X11/seedgen/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Edx-X11/seedgen/wiki/BaaBucks",
+  "changelogUrl": "https://github.com/Edx-X11/seedgen/blob/main/vrchat/vpm/com.edx-x11.baabucks/CHANGELOG.md",
+  "keywords": ["vrchat", "udon", "udonsharp", "currency", "shop", "vending machine", "drinks", "liquid shader", "persistence"],
+  "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4", "com.edx-x11.udoncore": ">=1.0.0", "com.edx-x11.worldtools": ">=1.0.0" }
+}

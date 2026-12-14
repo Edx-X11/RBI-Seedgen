@@ -34,6 +34,7 @@ internal static class Program
         Run("Persistence: the save format matches Python and reads back", Saves);
         Run("Atmos: weather amounts, blends and the daily schedule", Weather);
         Run("World Tools: LOD simplification and switch heights", Lods);
+        Run("BaaBucks: streaks, bonuses, sips and caps (dates checked against .NET)", BaaBucks);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -520,6 +521,33 @@ internal static class Program
             for (int k = 1; k < levels; k++) Check(h[k] < h[k - 1], $"heights go down ({levels} levels)");
             Check(h[0] <= 1f, "first height on screen");
         }
+    }
+
+    private static void BaaBucks()
+    {
+        var start = new DateTime(1999, 12, 25);
+        for (int i = 0; i < 12000; i += 7)
+        {
+            DateTime a = start.AddDays(i), b = start.AddDays(i + (i % 40));
+            int ka = a.Year * 10000 + a.Month * 100 + a.Day, kb = b.Year * 10000 + b.Month * 100 + b.Day;
+            Check(RBI.BaaBucks.BaaBucksRules.DaysBetween(ka, kb) == (int)(b - a).TotalDays, $"days {ka} to {kb}");
+        }
+        Check(RBI.BaaBucks.BaaBucksRules.DaysBetween(20280228, 20280301) == 2 && RBI.BaaBucks.BaaBucksRules.DaysBetween(20261231, 20270101) == 1, "leap day and new year");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(0, 0, 20261214) == 1, "first visit starts a streak");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261213, 4, 20261214) == 5, "next day adds one");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261214, 4, 20261214) == 4, "same day keeps it");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261211, 9, 20261214) == 1, "a missed day starts again");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261231, 2, 20270101) == 3, "streaks cross new year");
+        Check(RBI.BaaBucks.BaaBucksRules.NextStreak(20261215, 3, 20261214) == 1, "a clock gone backwards starts again");
+        Check(RBI.BaaBucks.BaaBucksRules.BonusDue(0, 20261214) && RBI.BaaBucks.BaaBucksRules.BonusDue(20261213, 20261214) && !RBI.BaaBucks.BaaBucksRules.BonusDue(20261214, 20261214), "bonus once a day");
+        Check(RBI.BaaBucks.BaaBucksRules.DailyBonus(1, 3, 1, 7) == 3 && RBI.BaaBucks.BaaBucksRules.DailyBonus(4, 3, 1, 7) == 6 && RBI.BaaBucks.BaaBucksRules.DailyBonus(30, 3, 1, 7) == 9, "bonus grows to its cap");
+        float f = 1f;
+        int taken = 0;
+        while (f > 0f && taken < 100) { f = RBI.BaaBucks.BaaBucksRules.AfterSip(f, 5); taken++; }
+        Check(taken == 5, "five sips empty a five-sip drink: " + taken);
+        Check(RBI.BaaBucks.BaaBucksRules.SipsLeft(1f, 5) == 5 && RBI.BaaBucks.BaaBucksRules.SipsLeft(0.6f, 5) == 3 && RBI.BaaBucks.BaaBucksRules.SipsLeft(0f, 5) == 0, "sips left");
+        Check(RBI.BaaBucks.BaaBucksRules.Money(1, "BaaBuck", "BaaBucks") == "1 BaaBuck" && RBI.BaaBucks.BaaBucksRules.Money(5, "BaaBuck", "BaaBucks") == "5 BaaBucks", "money words");
+        Check(RBI.BaaBucks.BaaBucksRules.CapsShown(0, 5, 40) == 0 && RBI.BaaBucks.BaaBucksRules.CapsShown(1, 5, 40) == 1 && RBI.BaaBucks.BaaBucksRules.CapsShown(26, 5, 40) == 6 && RBI.BaaBucks.BaaBucksRules.CapsShown(5000, 5, 40) == 40, "caps in the stash");
     }
 
     private static void Saves()
