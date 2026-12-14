@@ -84,3 +84,60 @@ with open(os.path.join(HERE, "daily.tsv"), "w", encoding="utf-8", newline="\n") 
             u32 = int.from_bytes(h[:4], "big")
             f.write("%s\t%s\t%d\t%d\t%d\t%d\n" % (topic, d.isoformat(), signed(int.from_bytes(h[:8], "big")), u32, u32 % 100 + 1, u32 % 6 + 1))
 print("vectors written")
+
+# ---------------------------------------------------------------- EDXId, checked with Python's uuid module
+import uuid  # noqa: E402
+
+CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+
+
+def v8(ns, name):
+    h = bytearray(hashlib.sha256(uuid.UUID(ns).bytes + name.encode("utf-8")).digest()[:16])
+    h[6] = (h[6] & 0x0F) | 0x80
+    h[8] = (h[8] & 0x3F) | 0x80
+    u = uuid.UUID(bytes=bytes(h))
+    assert u.version == 8 and u.variant == uuid.RFC_4122
+    return str(u)
+
+
+assert v8(DNS, "www.example.com") == "5c146b14-3c52-8afd-938a-375d0df1fbf6"   # RFC 9562, appendix B.2
+EDX = v8(DNS, "etworks.xyz")
+with open(os.path.join(HERE, "ids.tsv"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("# kind, inputs..., expected. name: scope, name -> NameUuid. v4: seed -> two NewUuid. code: seed, length -> two ShortCode. daily: topic, date, length -> DailyCode.\n")
+    f.write("namespace\t%s\twww.example.com\t%s\n" % (DNS, v8(DNS, "www.example.com")))
+    f.write("namespace\t%s\tetworks.xyz\t%s\n" % (DNS, EDX))
+    for scope, name in [("my-world", "lamp-12"), ("rbi", "save-1"), ("", ""), ("Glasgow ☔", "Māddie"), ("x" * 40, "y" * 70)]:
+        f.write("name\t%s\t%s\t%s\n" % (esc(scope), esc(name), v8(EDX, scope + "/" + name)))
+    for s in [0, 1, -1, 1836, rng.randrange(-(1 << 63), 1 << 63)]:
+        g = SplitMix(s)
+        ids = []
+        for _ in range(2):
+            b = bytearray(g.next().to_bytes(8, "big") + g.next().to_bytes(8, "big"))
+            b[6] = (b[6] & 0x0F) | 0x40
+            b[8] = (b[8] & 0x3F) | 0x80
+            u = uuid.UUID(bytes=bytes(b))
+            assert u.version == 4
+            ids.append(str(u))
+        f.write("v4\t%d\t%s\t%s\n" % (s, ids[0], ids[1]))
+    for s, n in [(0, 8), (42, 6), (-7, 12), (1836, 1), (99, 0)]:
+        g = SplitMix(s)
+        codes = []
+        for _ in range(2):
+            c = ""
+            for i in range(n):
+                if i and i % 4 == 0:
+                    c += "-"
+                c += CROCKFORD[g.range(0, 32)]
+            codes.append(c)
+        f.write("code\t%d\t%d\t%s\t%s\n" % (s, n, codes[0] or "\\e", codes[1] or "\\e"))
+    for topic, d, n in [("my-world:room", "2026-12-14", 6), ("rbi:door", "2027-01-01", 8)]:
+        seed = int.from_bytes(hashlib.sha256(("%s:%s" % (topic, d)).encode()).digest()[:8], "big")
+        g = SplitMix(seed)
+        c = ""
+        for i in range(n):
+            if i and i % 4 == 0:
+                c += "-"
+            c += CROCKFORD[g.range(0, 32)]
+        f.write("daily\t%s\t%s\t%d\t%s\n" % (topic, d, n, c))
+print("ids written")

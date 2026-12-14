@@ -24,6 +24,7 @@ internal static class Program
         Run("Dates, keys and byte reading", Helpers);
         Run("Phrases use the website's words", Phrases);
         Run("Shuffles and streams", Shuffles);
+        Run("UUIDs and short codes match Python's uuid module and RFC 9562", Ids);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -235,5 +236,69 @@ internal static class Program
         long s = 3;
         for (int i = 0; i < 50000; i++) counts[EDXRandom.Order(ref s, 5)[0]]++;
         Check(counts.All(c => c > 9000 && c < 11000), "Order is fair: " + string.Join(",", counts));
+    }
+
+    private static void Ids()
+    {
+        foreach (var r in Rows("vrchat/tests/vectors/ids.tsv"))
+        {
+            switch (r[0])
+            {
+                case "namespace":
+                    Equal(r[3], EDXId.NameUuidIn(r[1], r[2]), "NameUuidIn " + r[2]);
+                    break;
+                case "name":
+                    string id = EDXId.NameUuid(Unescape(r[1]), Unescape(r[2]));
+                    Equal(r[3], id, "NameUuid " + r[1] + "/" + r[2]);
+                    Equal(8, EDXId.Version(id), "version of a name UUID");
+                    break;
+                case "v4":
+                    long state = long.Parse(r[1], CultureInfo.InvariantCulture);
+                    Equal(r[2], EDXId.NewUuid(ref state), "NewUuid #1 from " + r[1]);
+                    Equal(r[3], EDXId.NewUuid(ref state), "NewUuid #2 from " + r[1]);
+                    Equal(4, EDXId.Version(r[2]), "version of a random UUID");
+                    break;
+                case "code":
+                    long s = long.Parse(r[1], CultureInfo.InvariantCulture);
+                    int n = int.Parse(r[2], CultureInfo.InvariantCulture);
+                    Equal(Unescape(r[3]), EDXId.ShortCode(ref s, n), "ShortCode #1 from " + r[1]);
+                    Equal(Unescape(r[4]), EDXId.ShortCode(ref s, n), "ShortCode #2 from " + r[1]);
+                    break;
+                case "daily":
+                    var d = DateTime.ParseExact(r[2], "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    Equal(r[4], EDXId.DailyCode(r[1], d.Year, d.Month, d.Day, int.Parse(r[3], CultureInfo.InvariantCulture)), "DailyCode " + r[1]);
+                    break;
+                default:
+                    Fail("unknown row " + r[0]);
+                    break;
+            }
+        }
+        // ParseUuid agrees with .NET's Guid parser on random UUIDs, and turns down near misses
+        var rng = new Random(7);
+        long st = 5;
+        for (int i = 0; i < 500; i++)
+        {
+            string u = EDXId.NewUuid(ref st);
+            Check(Guid.TryParseExact(u, "D", out _), "a well-formed UUID: " + u);
+            Check(EDXId.IsUuid(u) && EDXId.IsUuid(u.ToUpperInvariant()), "IsUuid " + u);
+            int at = rng.Next(36);
+            string broken = u.Substring(0, at) + (u[at] == '-' ? 'a' : (at == 8 || at == 13 || at == 18 || at == 23 ? 'a' : 'g')) + u.Substring(at + 1);
+            Check(!EDXId.IsUuid(broken), "not a UUID: " + broken);
+        }
+        Check(!EDXId.IsUuid(null) && !EDXId.IsUuid("") && !EDXId.IsUuid(Guid.NewGuid().ToString("N")), "IsUuid turns down other forms");
+        Equal("", EDXId.NameUuidIn("not a uuid", "x"), "NameUuidIn with a bad namespace");
+        Equal("K7MQ2XDA", EDXId.NormalizeCode(" k7mq-2xda "), "NormalizeCode");
+        Equal("0111", EDXId.NormalizeCode("oIiL"), "NormalizeCode reads O as 0, I and L as 1");
+        Equal("", EDXId.NormalizeCode("ABCU"), "U isn't a Crockford character");
+        Check(EDXId.SameCode("k7mq 2xda", "K7MQ-2XDA") && !EDXId.SameCode("", ""), "SameCode");
+        long c = 11;
+        var codes = new HashSet<string>();
+        for (int i = 0; i < 2000; i++)
+        {
+            string code = EDXId.ShortCode(ref c, 8);
+            Check(code.Length == 9 && code[4] == '-' && EDXId.NormalizeCode(code).Length == 8, "code shape " + code);
+            codes.Add(code);
+        }
+        Check(codes.Count == 2000, "2000 codes, all different");
     }
 }

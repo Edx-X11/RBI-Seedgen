@@ -1,7 +1,7 @@
 // RBI Seed Board, by Maddie/Matta (E_DX). MIT licence: see LICENSE.md in the package.
 //
 // A Minecraft seed board for VRChat worlds: the seed of the day (the same one seeds.etworks.xyz and its API
-// give), phrase seeds, random seeds and any text typed on the VRChat keyboard. "Share" puts the seed on every
+// give), phrase seeds, random seeds and any text typed on the VRChat keyboard, plus random UUIDs and short codes. "Share" puts the seed on every
 // player's board, late joiners included. Make one with EDX Assets > Seed Board > Create Seed Board.
 //
 // For your own scripts:
@@ -26,6 +26,8 @@ public class EDXSeedBoard : UdonSharpBehaviour
     public Text resultNoteText;
     public Text sharedText;
     public InputField textInput;
+    [Tooltip("Optional: a read-only box that holds the result, so desktop players can select and copy it.")]
+    public InputField idField;
 
     [Header("Events")]
     [Tooltip("UdonBehaviours to tell when a seed is shown or shared.")]
@@ -88,6 +90,18 @@ public class EDXSeedBoard : UdonSharpBehaviour
         if (resultNoteText != null) resultNoteText.text = "Any whole number from -9223372036854775808 to 9223372036854775807 is a seed.";
     }
 
+    /// A random UUID (version 4), for anything that needs an ID. Shown, not shared as a seed.
+    public void _Uuid()
+    {
+        ShowId(EDXId.NewUuid(ref _random), "A random UUID (version 4)", "Made with E_DX Udon Core's EDXId. Select the text to copy it on desktop.");
+    }
+
+    /// A short code people can read out and type: Crockford base32, no O/0 or I/1 mix-ups.
+    public void _Code()
+    {
+        ShowId(EDXId.ShortCode(ref _random, 8), "A short code", "Crockford base32: when typed back, o counts as 0 and i or l as 1.");
+    }
+
     /// The text box's End Edit (Enter on the VRChat keyboard).
     public void _FromText()
     {
@@ -145,7 +159,17 @@ public class EDXSeedBoard : UdonSharpBehaviour
         hasShown = true;
         if (resultLabelText != null) resultLabelText.text = shownLabel;
         if (resultSeedText != null) resultSeedText.text = seed.ToString();
+        if (idField != null) idField.text = seed.ToString();   // seeds can be selected and copied too
         EDXEvents.Send(listeners, seedShownEvent);
+    }
+
+    private void ShowId(string id, string label, string note)
+    {
+        hasShown = false;   // an ID isn't a seed: Share stays for seeds
+        if (resultLabelText != null) resultLabelText.text = label;
+        if (resultSeedText != null) resultSeedText.text = id;
+        if (resultNoteText != null) resultNoteText.text = note;
+        if (idField != null) idField.text = id;
     }
 
     public long _DailySeed(int year, int month, int day)

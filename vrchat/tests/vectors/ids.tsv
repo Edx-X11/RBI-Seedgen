@@ -1,0 +1,20 @@
+# kind, inputs..., expected. name: scope, name -> NameUuid. v4: seed -> two NewUuid. code: seed, length -> two ShortCode. daily: topic, date, length -> DailyCode.
+namespace	6ba7b810-9dad-11d1-80b4-00c04fd430c8	www.example.com	5c146b14-3c52-8afd-938a-375d0df1fbf6
+namespace	6ba7b810-9dad-11d1-80b4-00c04fd430c8	etworks.xyz	647983bc-c7b7-8c7d-8393-ccad4a06cd5b
+name	my-world	lamp-12	cb79c47b-1747-82f1-ac0f-aa6133fc9b9c
+name	rbi	save-1	0f872450-295f-8ed1-8558-38ce71c59a45
+name	\e	\e	5dc0c9db-bef5-8c4b-ae2b-08d660089c66
+name	Glasgow\s\u2614	M\u0101ddie	d6b3fd92-90e9-8671-8475-24997e80999a
+name	xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy	66c0dfa5-342e-8fbc-ac84-1cce7db1737d
+v4	0	e220a839-7b1d-4daf-ae78-9e6aa1b965f4	06c45d18-8009-454f-b88b-b8a8724c81ec
+v4	1	910a2dec-8902-4cc1-beeb-8da1658eec67	f893a2ee-fb32-455e-b1c1-8690ee42c90b
+v4	-1	e4d97177-1b65-4c20-a99f-f867dbf682c9	382ff84c-b272-41e9-ad1d-b36ccba982d2
+v4	1836	098b25c9-a1c2-476b-961b-e8718e0bc7eb	c256b7ba-0a26-4fcd-8757-1f3c296d2649
+v4	-2057500533488169270	27b77ea0-5804-4ed6-b04d-7d6885fbf94e	544eca1a-f6fa-4ab4-ba66-e301f48b8255
+code	0	8	QT7P-DNGY	1K4V-XQCN
+code	42	6	A19A-S3	EJAQ-ZZ
+code	-7	12	RN81-R2WX-0C0F	9DEE-5DT7-9DN4
+code	1836	1	N	N
+code	99	0	\e	\e
+daily	my-world:room	2026-12-14	6	64WX-D4
+daily	rbi:door	2027-01-01	8	CA0E-5XM4

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Compiles the world tools' plain C# rules (the same files Unity and UdonSharp compile) as an ordinary .NET
-       program and checks them against the reference answers. Run: dotnet run --project vrchat/tests -- . -->
+       program and checks them against the reference answers. Run from the repository root: dotnet run, project vrchat/tests, with the root folder as its argument. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -16,6 +16,7 @@
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXHash.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXDaily.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXRandom.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXId.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedWords.cs" />
   </ItemGroup>

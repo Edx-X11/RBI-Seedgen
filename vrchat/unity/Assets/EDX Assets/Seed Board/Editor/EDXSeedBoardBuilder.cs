@@ -12,7 +12,7 @@ using VRC.Udon;
 
 public static class EDXSeedBoardBuilder
 {
-    private const string LayoutVersion = "1";
+    private const string LayoutVersion = "2";
     private const float W = 1200f, H = 860f;
 
     private static string PrefabPath()
@@ -70,12 +70,20 @@ public static class EDXSeedBoardBuilder
 
         // Make a seed
         var make = EDXUIKit.Img(root, "Make A Seed", 40, 334, 1120, 300, EDXUIKit.Panel, false, card).gameObject;
-        EDXUIKit.Btn(make, "Phrase", 32, 24, 200, 70, "Phrase", 30, ub, "_Phrase", out t, out i);
-        EDXUIKit.Btn(make, "Random", 244, 24, 200, 70, "Random", 30, ub, "_Random", out t, out i);
-        board.textInput = EDXUIKit.Input(make, "Your Text", 456, 24, 632, 70, "Type anything, then Enter", 28, ub, "_FromText", 64);
+        EDXUIKit.Btn(make, "Phrase", 32, 24, 150, 70, "Phrase", 28, ub, "_Phrase", out t, out i);
+        EDXUIKit.Btn(make, "Random", 192, 24, 150, 70, "Random", 28, ub, "_Random", out t, out i);
+        EDXUIKit.Btn(make, "UUID", 352, 24, 130, 70, "UUID", 28, ub, "_Uuid", out t, out i);
+        EDXUIKit.Btn(make, "Code", 492, 24, 130, 70, "Code", 28, ub, "_Code", out t, out i);
+        board.textInput = EDXUIKit.Input(make, "Your Text", 632, 24, 456, 70, "Type, then Enter", 28, ub, "_FromText", 64);
         board.resultLabelText = EDXUIKit.Txt(make, "Label", 32, 114, 1056, 40, "", 28, EDXUIKit.Rose, TextAnchor.MiddleLeft);
         board.resultSeedText = EDXUIKit.Txt(make, "Seed", 32, 158, 1056, 76, "", 60, EDXUIKit.Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
         board.resultNoteText = EDXUIKit.Txt(make, "Note", 32, 240, 1056, 40, "", 22, EDXUIKit.Dim, TextAnchor.MiddleLeft);
+        // An invisible, read-only copy of the result over it, so desktop players can select an ID and copy it
+        board.idField = EDXUIKit.Input(make, "Copyable", 28, 158, 1064, 76, "", 60, null, null, 64);
+        board.idField.readOnly = true;
+        board.idField.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
+        board.idField.textComponent.color = new Color(0f, 0f, 0f, 0f);
+        board.idField.placeholder.gameObject.SetActive(false);
 
         // Shared with the room
         var shared = EDXUIKit.Img(root, "Shared", 40, 654, 1120, 160, EDXUIKit.Panel, false, card).gameObject;
