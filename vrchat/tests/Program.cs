@@ -36,6 +36,7 @@ internal static class Program
         Run("World Tools: LOD simplification and switch heights", Lods);
         Run("BaaBucks: streaks, bonuses, sips and caps (dates checked against .NET)", BaaBucks);
         Run("Baa Gacha: odds, pity, prizes, refunds and the collection", Gacha);
+        Run("Punked: ad timing, lit windows by the hour, neon warm-up", Punked);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -591,6 +592,38 @@ internal static class Program
         Check(RBI.BaaBucks.GachaRules.Complete(mask, 12) && RBI.BaaBucks.GachaRules.Count(mask, 12) == 12, "twelve of twelve is complete");
         Check(RBI.BaaBucks.GachaRules.With(0, 31) == 0 && !RBI.BaaBucks.GachaRules.Has(-1, 31), "prize 32 doesn't fit and is ignored");
         Check(RBI.BaaBucks.GachaRules.DuplicateRefund(2, new[] { 1, 2, 9 }, 5) == 5 && RBI.BaaBucks.GachaRules.DuplicateRefund(0, new[] { 1, 2, 4 }, 5) == 1 && RBI.BaaBucks.GachaRules.DuplicateRefund(7, new[] { 1 }, 5) == 0, "refunds by tier, capped at the spin cost");
+    }
+
+    private static void Punked()
+    {
+        for (long ms = -20000; ms < 200000; ms += 997)
+        {
+            int f = RBI.Punked.PunkedRules.AdFrame(ms, 6f, 4, 0);
+            Check(f >= 0 && f < 4, "ad frame in range at " + ms);
+            Check(RBI.Punked.PunkedRules.AdFrame(ms, 6f, 4, 1) == (f + 1) % 4, "stagger moves one ad on");
+            long into = RBI.Punked.PunkedRules.IntoAd(ms, 6f);
+            Check(into >= 0 && into < 6000, "time into the ad in range");
+        }
+        Check(RBI.Punked.PunkedRules.AdFrame(5999, 6f, 4, 0) == 0 && RBI.Punked.PunkedRules.AdFrame(6000, 6f, 4, 0) == 1 && RBI.Punked.PunkedRules.AdFrame(24000, 6f, 4, 0) == 0, "ads change every six seconds and loop");
+        Check(RBI.Punked.PunkedRules.AdFrame(1000, 0.01f, 4, 0) == 2, "very short ads are held for half a second");
+        Check(RBI.Punked.PunkedRules.AdFrame(123, 6f, 0, 0) == 0, "no frames, frame 0");
+        float prev = RBI.Punked.PunkedRules.LitShare(0f, 0.7f);
+        float most = 0f, least = 1f;
+        for (int m = 0; m <= 24 * 60; m += 5)
+        {
+            float h = m / 60f, s = RBI.Punked.PunkedRules.LitShare(h, 0.7f);
+            Check(s >= 0f && s <= 0.7f + 1e-6f, "lit share in range at " + h);
+            Check(Math.Abs(s - prev) < 0.05f, "lights change gradually at " + h);
+            prev = s; most = Math.Max(most, s); least = Math.Min(least, s);
+        }
+        Check(Math.Abs(RBI.Punked.PunkedRules.LitShare(21f, 0.7f) - 0.7f) < 1e-6f, "the evening peak at 9 pm");
+        Check(RBI.Punked.PunkedRules.LitShare(3.5f, 0.7f) < RBI.Punked.PunkedRules.LitShare(23f, 0.7f), "fewer lights at 3:30 than at 11 pm");
+        Check(RBI.Punked.PunkedRules.LitShare(25f, 0.7f) == RBI.Punked.PunkedRules.LitShare(1f, 0.7f) && RBI.Punked.PunkedRules.LitShare(-1f, 0.7f) == RBI.Punked.PunkedRules.LitShare(23f, 0.7f), "hours wrap round");
+        int ons = 0, offs = 0;
+        for (long ms = 0; ms < 1200; ms += 10) { if (RBI.Punked.PunkedRules.WarmUp(ms, 3) > 0f) ons++; else offs++; }
+        Check(ons > 20 && offs > 10, $"neon stutters while warming ({ons} on, {offs} off)");
+        Check(RBI.Punked.PunkedRules.WarmUp(1200, 3) == 1f && RBI.Punked.PunkedRules.WarmUp(99999, 3) == 1f, "neon holds once warm");
+        Check(RBI.Punked.PunkedRules.WarmUp(300, 3) == RBI.Punked.PunkedRules.WarmUp(300, 3), "the stutter is the same every time (no randomness)");
     }
 
     private static void Saves()

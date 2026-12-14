@@ -170,6 +170,13 @@ namespace RBI.WorldTools
             { '/', "....#....#...#...#...#...#....#...." }, { '+', ".......#....#..#####..#....#......." },
         };
 
+        /// The 5×7 bitmap of a character (35 cells, row by row from the top, '#' = on), or null if there isn't one.
+        public static string GlyphBits(char c)
+        {
+            string g;
+            return Glyph.TryGetValue(char.ToUpperInvariant(c), out g) ? g : null;
+        }
+
         public static int TextWidth(string text, int scale) { return text.Length * 6 * scale - scale; }
 
         /// <summary>Draws text centred at (cx, cy) - cy is the vertical centre. 'ht' writes a height (emboss/deboss).</summary>

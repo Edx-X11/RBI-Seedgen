@@ -75,7 +75,7 @@ byte[] nbt = Export.write(Export.Format.NBT, List.of(new Export.Entry(seed, "Gla
 
 ## In VRChat
 
-Seven packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the VRChat Creator Companion from `https://seeds.etworks.xyz/vpm.json` (or [click to add](vcc://vpm/addRepo?url=https%3A%2F%2Fseeds.etworks.xyz%2Fvpm.json)), then find them under **EDX Assets** in Unity:
+Eight packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the VRChat Creator Companion from `https://seeds.etworks.xyz/vpm.json` (or [click to add](vcc://vpm/addRepo?url=https%3A%2F%2Fseeds.etworks.xyz%2Fvpm.json)), then find them under **EDX Assets** in Unity:
 
 | Package | What it is |
 | --- | --- |
@@ -84,6 +84,7 @@ Seven packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in th
 | **E_DX Studio** | Toon, Glass, Water and Vape shaders, EDX Matcap Gen, EDX Normal Map Maker, and EDX Color Setter, a synced paint tool. |
 | **RBI Atmos** | Weather: eight weathers fading into each other, Minecraft-style rain and snow, lightning and thunder, wet ground, indoor zones, synced or on a shared daily schedule. |
 | **RBI BaaBucks** | Baa Drinks with the sloshing RBI Liquid shader, a vending machine, the Baa Gacha (pity, duplicates, collection), a caps stash, shop items and daily streaks. |
+| **RBI Punked** | A rainy neon city: windows with whole rooms behind them, holo ad pillars in sync for everyone, neon signs bent from any words, a wet street that mirrors the neon, and haze under the street lamps. |
 | **RBI World Kit** | 27 world pieces grown from Maddie's cosy world: doors, Welcome Guide, Night Mode, guestbook, mirrors, tip jar, supporters board, lamps, moods, seats, stage voice, clocks and more. |
 | **RBI World Tools** | Editor only: LOD generator and fixer, room builder, light probe grid, texture canvas. |
 
