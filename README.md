@@ -80,7 +80,7 @@ Three packages for VRChat worlds, built from [`vrchat/`](vrchat) and listed for 
 | Package | What it is |
 | --- | --- |
 | **RBI Seed Board** | Today's seed (the same as the site and API), phrase, random and typed seeds, UUIDs and codes, and a synced Share button. |
-| **E_DX Udon Core** | For your own UdonSharp scripts (`using RBI.Core;`): SHA-256, daily seeds every player shares with no networking, SplitMix64 random, Perlin noise, UUIDs and short codes, listener events, the E_DX Rose UI shader and an editor UI kit. |
+| **E_DX Udon Core** | For your own UdonSharp scripts (`using RBI.Core;`): SHA-256, daily seeds every player shares with no networking, SplitMix64 random, Perlin noise, UUIDs and short codes, the RBI Persistence Data Broker (saved worlds), listener events, the E_DX Rose UI shader and an editor UI kit. |
 | **E_DX Studio** | Toon, Glass, Water and Vape shaders, EDX Matcap Gen, EDX Normal Map Maker, and EDX Color Setter, a synced paint tool. |
 
 Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy and this repository's `spec/` files, along with a check for C# that UdonSharp can't compile. See the wiki: [Seed Board](https://github.com/Edx-X11/seedgen/wiki/Seed-Board), [Udon Core](https://github.com/Edx-X11/seedgen/wiki/Udon-Core), [Studio](https://github.com/Edx-X11/seedgen/wiki/Studio).

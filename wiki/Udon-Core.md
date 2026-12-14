@@ -86,6 +86,10 @@ public void _OnSheepFound() { confetti.Play(); }
 
 From your own tools: `EDXEvents.Send(listeners, "_OnSomething");`
 
+## RBI Persistence Data Broker
+
+Saves a world's state between visits (moved objects, switches, paint, script values) in a keeper's PlayerData, and puts it back for everyone. See [[Persistence|Persistence]].
+
 ## E_DX Rose UI shader
 
 `E_DX/Rose UI` is for UI Images: rounded panels with a border and glow, rings that fill clockwise, and CRT scanlines. One material fits any size of panel.

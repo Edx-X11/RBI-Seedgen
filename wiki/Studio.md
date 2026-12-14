@@ -35,6 +35,8 @@ A paint tool in the spirit of the classic building-game paint tool. Pick a colou
 
 Colours go on through a MaterialPropertyBlock on the setter's **Color Property** (`_Color` for Standard, EDX Toon and most shaders), so no materials are copied or changed. The board has 16 colours (E_DX Rose first), a custom colour from hue, saturation and value, **Undo** and **Reset all**. Tick **Only Instance Owner** to let just the instance owner paint.
 
+To keep the paint between visits, add **RBIPersistentPaint** and a [[Data Broker|Persistence]]. With CommonRBI installed, the setter's **Access Control** decides who may paint.
+
 For your own scripts (`using RBI.Studio;`): `setter._PaintTarget(index)`, `setter.colors[index]` (alpha 0 means not painted), and the `_OnPainted` event.
 
 ## Testing
