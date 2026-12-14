@@ -26,6 +26,8 @@ internal static class Program
         Run("Shuffles and streams", Shuffles);
         Run("UUIDs and short codes match Python's uuid module and RFC 9562", Ids);
         Run("Perlin noise matches Perlin's reference code", Noise);
+        Run("Studio: normal maps and blur match numpy", Normals);
+        Run("Studio: matcaps, toon steps and colours", Studio);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -333,5 +335,77 @@ internal static class Program
         Check(!EDXNoise.SeededTable(1).SequenceEqual(EDXNoise.SeededTable(2)), "different seeds, different tables");
         Check(EDXNoise.SeededTable(5).Take(256).OrderBy(v => v).SequenceEqual(Enumerable.Range(0, 256)), "a seeded table is a permutation");
         Equal(0f, EDXNoise.Fbm(perlin, 1.5f, 2.5f, 3.5f, 0, 2f, 0.5f), "no octaves, no noise");
+    }
+
+    private static float[] Floats(string list) => list.Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+
+    private static void Normals()
+    {
+        int n = 0;
+        foreach (var r in Rows("vrchat/tests/vectors/normals.tsv"))
+        {
+            int w = int.Parse(r[0], CultureInfo.InvariantCulture), h = int.Parse(r[1], CultureInfo.InvariantCulture);
+            float strength = float.Parse(r[2], CultureInfo.InvariantCulture);
+            bool wrap = r[3] == "1";
+            int blur = int.Parse(r[4], CultureInfo.InvariantCulture);
+            float[] heights = Floats(r[5]), want = Floats(r[6]);
+            if (blur > 0) heights = StudioMath.Blur(heights, w, h, blur, wrap);
+            float[] got = StudioMath.NormalMap(heights, w, h, strength, wrap);
+            Equal(want.Length, got.Length, "normal map size");
+            float worst = 0f;
+            for (int i = 0; i < want.Length; i++) worst = Math.Max(worst, Math.Abs(want[i] - got[i]));
+            Check(worst < 2e-5f, $"{w}x{h} strength {strength} wrap {wrap} blur {blur}: largest difference {worst}");
+            for (int i = 0; i < got.Length; i += 3)
+            {
+                float x = got[i] * 2 - 1, y = got[i + 1] * 2 - 1, z = got[i + 2] * 2 - 1;
+                Check(Math.Abs(x * x + y * y + z * z - 1f) < 1e-4f && z > 0f, "normals are unit length and face out");
+            }
+            n++;
+        }
+        Check(n == 5, "5 images");
+        // a flat image is flat; a slope up to the right leans the normal left (OpenGL style, red = x)
+        float[] flat = StudioMath.NormalMap(new float[16], 4, 4, 3f, true);
+        Check(flat.All(v => Math.Abs(v - 0.5f) < 1e-6f || Math.Abs(v - 1f) < 1e-6f), "a flat image gives (0.5, 0.5, 1)");
+        float[] ramp = new float[25];
+        for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) ramp[y * 5 + x] = x * 0.1f;
+        float[] lean = StudioMath.NormalMap(ramp, 5, 5, 2f, false);
+        Check(lean[(2 * 5 + 2) * 3] < 0.5f && Math.Abs(lean[(2 * 5 + 2) * 3 + 1] - 0.5f) < 1e-6f, "a slope rising to the right leans left");
+        Check(Math.Abs(StudioMath.Blur(Enumerable.Repeat(0.3f, 30).ToArray(), 6, 5, 2, false).Average() - 0.3f) < 1e-6f, "blurring a flat image changes nothing");
+        Check(Math.Abs(StudioMath.Luminance(1, 1, 1) - 1f) < 1e-6f && StudioMath.Luminance(0, 1, 0) > StudioMath.Luminance(1, 0, 0), "luminance");
+    }
+
+    private static void Studio()
+    {
+        float[] shade = { 0.1f, 0.05f, 0.08f }, lit = { 0.9f, 0.6f, 0.7f }, none = { 0f, 0f, 0f }, front = { 0f, 0f, 1f };
+        float[] centre = StudioMath.MatcapPixel(64, 64, 128, shade, lit, none, none, front, 30f, 3f, 0);
+        Check(Math.Abs(centre[0] - lit[0]) < 0.01f && centre[3] > 0.99f, "lit from the front, the middle is the lit colour");
+        float[] corner = StudioMath.MatcapPixel(0, 0, 128, shade, lit, none, none, front, 30f, 3f, 0);
+        Equal(0f, corner[3], "outside the sphere is see-through");
+        float[] fromLeft = { -1f, 0f, 0f };
+        float[] right = StudioMath.MatcapPixel(124, 64, 128, shade, lit, none, none, fromLeft, 30f, 3f, 0);
+        Check(Math.Abs(right[0] - shade[0]) < 0.01f, "lit from the left, the right edge is the shade colour");
+        float[] toon = StudioMath.MatcapPixel(40, 70, 128, shade, lit, none, none, new float[] { 0.3f, 0.5f, 0.8f }, 30f, 3f, 2);
+        float[] levels = { shade[0], (shade[0] + lit[0]) / 2f, lit[0] };
+        Check(levels.Any(v => Math.Abs(v - toon[0]) < 1e-5f), "toon matcaps use only the band colours: " + toon[0]);
+        Equal(0f, StudioMath.Steps(0.2f, 1), "1 band: dark below the middle");
+        Equal(1f, StudioMath.Steps(0.6f, 1), "1 band: lit above it");
+        Equal(0.5f, StudioMath.Steps(0.5f, 2), "2 bands: the middle step");
+
+        foreach (var r in Rows("vrchat/tests/vectors/colors.tsv"))
+        {
+            float h = float.Parse(r[0], CultureInfo.InvariantCulture), s = float.Parse(r[1], CultureInfo.InvariantCulture), v = float.Parse(r[2], CultureInfo.InvariantCulture);
+            float[] rgb = ColorRules.HsvToRgb(h, s, v);
+            for (int c = 0; c < 3; c++)
+                Check(Math.Abs(rgb[c] - float.Parse(r[3 + c], CultureInfo.InvariantCulture)) < 2e-5f, $"HSV {h},{s},{v} channel {c}");
+            Equal(r[6], ColorRules.ToHex(rgb[0], rgb[1], rgb[2]), "hex of " + r[6]);
+            float[] back = ColorRules.ParseHex(r[6].ToLowerInvariant());
+            Check(back != null && Math.Abs(back[0] - rgb[0]) <= 0.5f / 255f + 1e-6f, "hex round trip " + r[6]);
+        }
+        var pal = ColorRules.Palette();
+        Check(pal.Length == 16 && pal.All(p => ColorRules.ParseHex(p) != null) && pal.Distinct().Count() == 16, "16 different palette colours");
+        Equal("#E7A3AD", pal[0], "the palette starts with E_DX Rose");
+        Check(ColorRules.ParseHex("#fff").All(v => v == 1f) && ColorRules.ParseHex("#ggg") == null && ColorRules.ParseHex("12345") == null && ColorRules.ParseHex(null) == null, "short, bad and missing hex");
+        Check(ColorRules.HsvToRgb(1.25f, 1f, 1f).SequenceEqual(ColorRules.HsvToRgb(0.25f, 1f, 1f)), "hue wraps round");
+        Check(ColorRules.HsvToRgb(-0.75f, 1f, 1f).SequenceEqual(ColorRules.HsvToRgb(0.25f, 1f, 1f)), "negative hue wraps too");
     }
 }

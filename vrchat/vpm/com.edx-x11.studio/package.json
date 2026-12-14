@@ -1,0 +1,15 @@
+{
+  "name": "com.edx-x11.studio",
+  "displayName": "E_DX Studio",
+  "version": "1.0.0",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.studio-1.0.0.zip",
+  "unity": "2022.3",
+  "description": "Looks and tools for VRChat worlds by E_DX: EDX Toon, Glass, Water and Vape shaders (Quest friendly, no grab pass), EDX Matcap Gen and EDX Normal Map Maker editor windows, and EDX Color Setter, a synced paint tool with a palette board, a paint brush and texture swatches. Find it all under EDX Assets > Studio.",
+  "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
+  "license": "MIT",
+  "licensesUrl": "https://github.com/Edx-X11/seedgen/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Edx-X11/seedgen/wiki/Studio",
+  "changelogUrl": "https://github.com/Edx-X11/seedgen/blob/main/vrchat/vpm/com.edx-x11.studio/CHANGELOG.md",
+  "keywords": ["vrchat", "udon", "udonsharp", "shader", "toon", "glass", "water", "smoke", "matcap", "normal map", "paint"],
+  "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4", "com.edx-x11.udoncore": ">=1.0.0" }
+}

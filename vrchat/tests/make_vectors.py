@@ -197,3 +197,57 @@ with open(os.path.join(HERE, "noise.tsv"), "w", encoding="utf-8", newline="\n") 
                 amp *= 0.5
             f.write("%s\t%r\t%r\t%r\t%.7f\t%.7f\n" % (name, x, y, z, perlin(table, x, y, z), fb / tot))
 print("noise written")
+
+# ---------------------------------------------------------------- E_DX Studio: normal maps (numpy) and colours (colorsys)
+import colorsys  # noqa: E402
+import numpy as np  # noqa: E402
+
+
+def at(img, x, y, wrap):
+    h, w = img.shape
+    if wrap:
+        return img[y % h, x % w]
+    return img[min(max(y, 0), h - 1), min(max(x, 0), w - 1)]
+
+
+def box(img, r, wrap, horizontal):
+    h, w = img.shape
+    out = np.zeros_like(img)
+    for y in range(h):
+        for x in range(w):
+            out[y, x] = sum(at(img, x + k, y, wrap) if horizontal else at(img, x, y + k, wrap) for k in range(-r, r + 1)) / (2 * r + 1)
+    return out
+
+
+def normal_map(img, strength, wrap):
+    h, w = img.shape
+    out = np.zeros((h, w, 3))
+    for y in range(h):
+        for x in range(w):
+            g = lambda dx, dy: at(img, x + dx, y + dy, wrap)
+            dx = (g(1, 1) + 2 * g(1, 0) + g(1, -1)) - (g(-1, 1) + 2 * g(-1, 0) + g(-1, -1))
+            dy = (g(-1, 1) + 2 * g(0, 1) + g(1, 1)) - (g(-1, -1) + 2 * g(0, -1) + g(1, -1))
+            n = np.array([-dx * strength, -dy * strength, 1.0])
+            out[y, x] = n / np.linalg.norm(n) * 0.5 + 0.5
+    return out
+
+
+nrng = np.random.default_rng(1836)
+with open(os.path.join(HERE, "normals.tsv"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("# width, height, strength, wrap (1/0), blur radius, heights (comma list, bottom row first), then the normal map r,g,b list, from numpy.\n")
+    for w, h, s, wrap, r in [(8, 6, 2.0, 1, 0), (13, 9, 5.0, 0, 0), (16, 16, 1.0, 1, 1), (11, 7, 3.0, 0, 2), (5, 5, 0.5, 1, 0)]:
+        img = nrng.random((h, w)).astype(np.float64)
+        src = img.copy()
+        if r:
+            for horizontal in (True, False, True, False):
+                img = box(img, r, bool(wrap), horizontal)
+        nm = normal_map(img, s, bool(wrap))
+        f.write("%d\t%d\t%r\t%d\t%d\t%s\t%s\n" % (w, h, s, wrap, r, ",".join("%.9f" % v for v in src.ravel()), ",".join("%.7f" % v for v in nm.ravel())))
+
+with open(os.path.join(HERE, "colors.tsv"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("# h, s, v (0..1), then r, g, b from Python's colorsys, then the hex.\n")
+    for _ in range(300):
+        hh, ss, vv = rng.random(), rng.random(), rng.random()
+        r, g, b = colorsys.hsv_to_rgb(hh, ss, vv)
+        f.write("%.6f\t%.6f\t%.6f\t%.6f\t%.6f\t%.6f\t#%02X%02X%02X\n" % (hh, ss, vv, r, g, b, int(r * 255 + 0.5), int(g * 255 + 0.5), int(b * 255 + 0.5)))
+print("studio written")

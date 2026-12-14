@@ -15,6 +15,7 @@ SCRIPT = "fileFormatVersion: 2\nguid: {g}\nMonoImporter:\n  externalObjects: {{}
 TEXT = "fileFormatVersion: 2\nguid: {g}\nTextScriptImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
 PACKAGE_JSON = "fileFormatVersion: 2\nguid: {g}\nPackageManifestImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
 SHADER = "fileFormatVersion: 2\nguid: {g}\nShaderImporter:\n  externalObjects: {{}}\n  defaultTextures: []\n  nonModifiableTextures: []\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
+CGINC = "fileFormatVersion: 2\nguid: {g}\nShaderIncludeImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
 ASMDEF = "fileFormatVersion: 2\nguid: {g}\nAssemblyDefinitionImporter:\n  externalObjects: {{}}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n"
 
 
@@ -39,6 +40,8 @@ def main():
                     tpl = SCRIPT
                 elif name == "package.json":
                     tpl = PACKAGE_JSON
+                elif name.endswith(".cginc"):
+                    tpl = CGINC
                 elif name.endswith(".shader"):
                     tpl = SHADER
                 elif name.endswith(".asmdef"):
