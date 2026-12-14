@@ -429,7 +429,7 @@ internal static class Program
             string[] k2 = new string[n], v2 = new string[n];
             Equal(n, RBIStateCodec.Decode(want, k2, v2), "entries read");
             Check(k2.SequenceEqual(keys) && v2.SequenceEqual(values), "keys and values read back for " + r[0]);
-            for (int i = 0; i < n; i++) Equal(values[i], RBIStateCodec.Find(want, keys[i], "?"), "Find " + keys[i]);
+            for (int i = 0; i < n; i++) Equal(values[Array.IndexOf(keys, keys[i])], RBIStateCodec.Find(want, keys[i], "?"), "Find " + keys[i] + " (the first one, if a key is there twice)");
             rows++;
         }
         Equal(120, rows, "save rows");
