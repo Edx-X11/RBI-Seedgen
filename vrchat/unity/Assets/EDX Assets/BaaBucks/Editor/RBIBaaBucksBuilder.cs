@@ -593,7 +593,7 @@ namespace RBI.BaaBucks
         [MenuItem("EDX Assets/BaaBucks/Help and Source (GitHub)", false, 50)]
         private static void Help()
         {
-            Application.OpenURL("https://github.com/Edx-X11/seedgen/wiki/BaaBucks");
+            Application.OpenURL("https://github.com/Edx-X11/RBI-Seedgen/wiki/BaaBucks");
         }
     }
 }
