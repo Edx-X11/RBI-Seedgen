@@ -90,7 +90,7 @@ def main():
             wired = set()
             for line in raw.split("\n"):
                 if re.search(r"\b(Btn|Input|Toggle|Wire)\s*\(|SendCustomEvent", line):
-                    wired.update(re.findall(r'"(_[A-Z]\w*)"', line))
+                    wired.update(re.findall(r'"(_[A-Z]\w*)"(?!\s*\+)', line))
             for name in sorted(wired):
                 if name not in publics.get(tool, set()) and name not in publics.get("Core", set()):
                     problems.append("%s: wires \"%s\" but no script in %s has public void %s()" % (os.path.relpath(path, HERE), name, tool, name))
