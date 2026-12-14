@@ -4,29 +4,32 @@
 using UdonSharp;
 using UnityEngine;
 
-[UdonBehaviourSyncMode(BehaviourSyncMode.None)]
-public class EDXPaintTarget : UdonSharpBehaviour
+namespace RBI.Studio
 {
-    public EDXColorSetter setter;
-    [Tooltip("This object's place in the setter's Targets list.")]
-    public int index;
-    [Tooltip("Paint by clicking the object. Untick to paint only with the brush.")]
-    public bool paintOnInteract = true;
-
-    private void Start()
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
+    public class EDXPaintTarget : UdonSharpBehaviour
     {
-        if (!paintOnInteract) DisableInteractive = true;
-        InteractionText = "Paint";
-    }
+        public EDXColorSetter setter;
+        [Tooltip("This object's place in the setter's Targets list.")]
+        public int index;
+        [Tooltip("Paint by clicking the object. Untick to paint only with the brush.")]
+        public bool paintOnInteract = true;
 
-    public override void Interact()
-    {
-        if (paintOnInteract && setter != null) setter._PaintTarget(index);
-    }
+        private void Start()
+        {
+            if (!paintOnInteract) DisableInteractive = true;
+            InteractionText = "Paint";
+        }
 
-    /// Paints this target with the current choice (the brush calls this).
-    public void _Paint()
-    {
-        if (setter != null) setter._PaintTarget(index);
+        public override void Interact()
+        {
+            if (paintOnInteract && setter != null) setter._PaintTarget(index);
+        }
+
+        /// Paints this target with the current choice (the brush calls this).
+        public void _Paint()
+        {
+            if (setter != null) setter._PaintTarget(index);
+        }
     }
 }

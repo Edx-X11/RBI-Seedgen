@@ -27,24 +27,28 @@ def array(words):
             row = []
     if row:
         rows.append(", ".join(row))
-    return "{\n            " + ",\n            ".join(rows) + "\n        }"
+    return "{\n                " + ",\n                ".join(rows) + "\n            }"
 
 
 code = """// RBI Seed Board, by Maddie/Matta (E_DX). MIT licence: see LICENSE.md in the package.
 // Made by vrchat/make_words.py from spec/words.txt (the website's and Java library's lists): edit that file, not this one.
 // Methods, not fields: UdonSharp has no static fields. Call them once and keep the arrays.
-public static class SeedWords
-{
-    public static string[] Adjectives()
-    {
-        string[] words = %s;
-        return words;
-    }
 
-    public static string[] Nouns()
+namespace RBI.Seeds
+{
+    public static class SeedWords
     {
-        string[] words = %s;
-        return words;
+        public static string[] Adjectives()
+        {
+            string[] words = %s;
+            return words;
+        }
+
+        public static string[] Nouns()
+        {
+            string[] words = %s;
+            return words;
+        }
     }
 }
 """ % (array(lists["adjectives"]), array(lists["nouns"]))

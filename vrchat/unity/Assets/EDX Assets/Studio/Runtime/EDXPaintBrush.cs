@@ -4,26 +4,29 @@
 using UdonSharp;
 using UnityEngine;
 
-[UdonBehaviourSyncMode(BehaviourSyncMode.None)]
-public class EDXPaintBrush : UdonSharpBehaviour
+namespace RBI.Studio
 {
-    [Tooltip("Where the paint comes out; it points along its blue (Z) axis.")]
-    public Transform tip;
-    public float reach = 8f;
-    [Tooltip("Which layers the brush can hit (paintable objects need a collider on one of them).")]
-    public LayerMask layers = ~0;
-    public AudioSource splat;
-
-    public override void OnPickupUseDown()
+    [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
+    public class EDXPaintBrush : UdonSharpBehaviour
     {
-        Transform from = tip != null ? tip : transform;
-        RaycastHit hit;
-        if (!Physics.Raycast(from.position, from.forward, out hit, reach, layers, QueryTriggerInteraction.Ignore)) return;
-        if (hit.collider == null) return;
-        EDXPaintTarget target = hit.collider.GetComponent<EDXPaintTarget>();
-        if (target == null) target = hit.collider.GetComponentInParent<EDXPaintTarget>();
-        if (target == null) return;
-        target._Paint();
-        if (splat != null) splat.PlayOneShot(splat.clip);
+        [Tooltip("Where the paint comes out; it points along its blue (Z) axis.")]
+        public Transform tip;
+        public float reach = 8f;
+        [Tooltip("Which layers the brush can hit (paintable objects need a collider on one of them).")]
+        public LayerMask layers = ~0;
+        public AudioSource splat;
+
+        public override void OnPickupUseDown()
+        {
+            Transform from = tip != null ? tip : transform;
+            RaycastHit hit;
+            if (!Physics.Raycast(from.position, from.forward, out hit, reach, layers, QueryTriggerInteraction.Ignore)) return;
+            if (hit.collider == null) return;
+            EDXPaintTarget target = hit.collider.GetComponent<EDXPaintTarget>();
+            if (target == null) target = hit.collider.GetComponentInParent<EDXPaintTarget>();
+            if (target == null) return;
+            target._Paint();
+            if (splat != null) splat.PlayOneShot(splat.clip);
+        }
     }
 }

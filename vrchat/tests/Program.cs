@@ -7,6 +7,9 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using RBI.Core;
+using RBI.Seeds;
+using RBI.Studio;
 
 internal static class Program
 {

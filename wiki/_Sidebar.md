@@ -6,4 +6,10 @@
 - [[Command and library|Command-and-Library]]
 - [[Export formats|Export-Formats]]
 
+**VRChat**
+
+- [[RBI Seed Board|Seed-Board]]
+- [[E_DX Udon Core|Udon-Core]]
+- [[E_DX Studio|Studio]]
+
 [Website](https://seeds.etworks.xyz/) · [Source](https://github.com/Edx-X11/seedgen)

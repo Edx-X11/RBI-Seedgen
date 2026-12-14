@@ -12,74 +12,77 @@ using UnityEditor;
 using UnityEngine;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
-[InitializeOnLoad]
-internal static class EDXSeedBoardInstaller
+namespace RBI.Seeds
 {
-    private const string Folder = "Seed Board";
-    private const string Title = "RBI Seed Board";
-
-    static EDXSeedBoardInstaller()
+    [InitializeOnLoad]
+    internal static class EDXSeedBoardInstaller
     {
-        EditorApplication.delayCall += () => Install(false);
-    }
+        private const string Folder = "Seed Board";
+        private const string Title = "RBI Seed Board";
 
-    [MenuItem("EDX Assets/Seed Board/Reinstall Scripts", false, 90)]
-    private static void Reinstall()
-    {
-        Install(true);
-    }
-
-    private static void Install(bool force)
-    {
-        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-        PackageInfo info = PackageInfo.FindForAssembly(typeof(EDXSeedBoardInstaller).Assembly);
-        if (info == null) return;
-
-        string source = Path.Combine(info.resolvedPath, "Installer~", "Assets");
-        if (!Directory.Exists(source))
+        static EDXSeedBoardInstaller()
         {
-            Debug.LogError("[EDX Assets] " + Title + " is incomplete (Installer~ is missing). Reinstall it from VCC.");
-            return;
+            EditorApplication.delayCall += () => Install(false);
         }
 
-        string home = Path.Combine(Application.dataPath, "EDX Assets", Folder);
-        string marker = Path.Combine(home, ".installed-version");   // dot files are ignored by Unity
-        string installed = File.Exists(marker) ? File.ReadAllText(marker).Trim() : null;
-        if (!force && installed == info.version) return;
-
-        string backupRoot = Path.Combine(home, "Backup~", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-        int copied = 0, backedUp = 0;
-        foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
+        [MenuItem("EDX Assets/Seed Board/Reinstall Scripts", false, 90)]
+        private static void Reinstall()
         {
-            string relative = file.Substring(source.Length).TrimStart('/', '\\');
-            string destination = Path.Combine(Application.dataPath, relative);
-            // The EDX Assets folder is shared with other E_DX packages: keep whichever .meta is already there
-            if (relative == "EDX Assets.meta" && File.Exists(destination)) continue;
-            byte[] bytes = File.ReadAllBytes(file);
-            if (File.Exists(destination))
+            Install(true);
+        }
+
+        private static void Install(bool force)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            PackageInfo info = PackageInfo.FindForAssembly(typeof(EDXSeedBoardInstaller).Assembly);
+            if (info == null) return;
+
+            string source = Path.Combine(info.resolvedPath, "Installer~", "Assets");
+            if (!Directory.Exists(source))
             {
-                byte[] current = File.ReadAllBytes(destination);
-                if (current.SequenceEqual(bytes)) continue;
-                if (!destination.EndsWith(".meta", StringComparison.Ordinal))
-                {
-                    string backup = Path.Combine(backupRoot, relative);
-                    Directory.CreateDirectory(Path.GetDirectoryName(backup));
-                    File.WriteAllBytes(backup, current);
-                    backedUp++;
-                }
+                Debug.LogError("[EDX Assets] " + Title + " is incomplete (Installer~ is missing). Reinstall it from VCC.");
+                return;
             }
-            Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            File.WriteAllBytes(destination, bytes);
-            copied++;
+
+            string home = Path.Combine(Application.dataPath, "EDX Assets", Folder);
+            string marker = Path.Combine(home, ".installed-version");   // dot files are ignored by Unity
+            string installed = File.Exists(marker) ? File.ReadAllText(marker).Trim() : null;
+            if (!force && installed == info.version) return;
+
+            string backupRoot = Path.Combine(home, "Backup~", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            int copied = 0, backedUp = 0;
+            foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
+            {
+                string relative = file.Substring(source.Length).TrimStart('/', '\\');
+                string destination = Path.Combine(Application.dataPath, relative);
+                // The EDX Assets folder is shared with other E_DX packages: keep whichever .meta is already there
+                if (relative == "EDX Assets.meta" && File.Exists(destination)) continue;
+                byte[] bytes = File.ReadAllBytes(file);
+                if (File.Exists(destination))
+                {
+                    byte[] current = File.ReadAllBytes(destination);
+                    if (current.SequenceEqual(bytes)) continue;
+                    if (!destination.EndsWith(".meta", StringComparison.Ordinal))
+                    {
+                        string backup = Path.Combine(backupRoot, relative);
+                        Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                        File.WriteAllBytes(backup, current);
+                        backedUp++;
+                    }
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                File.WriteAllBytes(destination, bytes);
+                copied++;
+            }
+
+            Directory.CreateDirectory(home);
+            File.WriteAllText(marker, info.version);
+            AssetDatabase.Refresh();
+
+            string what = installed == null ? "installed" : (installed == info.version ? "reinstalled" : "updated from " + installed);
+            Debug.Log("[EDX Assets] " + Title + " " + info.version + " " + what + ": " + copied + " file(s) copied to Assets/EDX Assets/" + Folder +
+                      (backedUp > 0 ? ", " + backedUp + " edited file(s) backed up to Assets/EDX Assets/" + Folder + "/Backup~" : "") + ".");
         }
-
-        Directory.CreateDirectory(home);
-        File.WriteAllText(marker, info.version);
-        AssetDatabase.Refresh();
-
-        string what = installed == null ? "installed" : (installed == info.version ? "reinstalled" : "updated from " + installed);
-        Debug.Log("[EDX Assets] " + Title + " " + info.version + " " + what + ": " + copied + " file(s) copied to Assets/EDX Assets/" + Folder +
-                  (backedUp > 0 ? ", " + backedUp + " edited file(s) backed up to Assets/EDX Assets/" + Folder + "/Backup~" : "") + ".");
     }
 }
 #endif

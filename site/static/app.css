@@ -32,3 +32,6 @@
   .results li { grid-template-columns: 1fr; }
   .results .acts { grid-row: auto; grid-column: 1; }
 }
+
+/* the In VRChat section */
+.vr-install { margin-top: 18px; }

@@ -10,16 +10,19 @@
 // them for effects and local state. To change synced state from an event, follow the usual owner rules.
 using VRC.Udon;
 
-public static class EDXEvents
+namespace RBI.Core
 {
-    /// Calls eventName on every listener that is set and active. Empty names and empty slots are skipped.
-    public static void Send(UdonBehaviour[] listeners, string eventName)
+    public static class EDXEvents
     {
-        if (listeners == null || string.IsNullOrEmpty(eventName)) return;
-        for (int i = 0; i < listeners.Length; i++)
+        /// Calls eventName on every listener that is set and active. Empty names and empty slots are skipped.
+        public static void Send(UdonBehaviour[] listeners, string eventName)
         {
-            UdonBehaviour target = listeners[i];
-            if (target != null && target.gameObject.activeInHierarchy) target.SendCustomEvent(eventName);
+            if (listeners == null || string.IsNullOrEmpty(eventName)) return;
+            for (int i = 0; i < listeners.Length; i++)
+            {
+                UdonBehaviour target = listeners[i];
+                if (target != null && target.gameObject.activeInHierarchy) target.SendCustomEvent(eventName);
+            }
         }
     }
 }
