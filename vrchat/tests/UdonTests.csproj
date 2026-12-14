@@ -13,6 +13,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="UnityStub.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXNoise.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXHash.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXDaily.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXRandom.cs" />

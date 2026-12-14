@@ -25,6 +25,7 @@ internal static class Program
         Run("Phrases use the website's words", Phrases);
         Run("Shuffles and streams", Shuffles);
         Run("UUIDs and short codes match Python's uuid module and RFC 9562", Ids);
+        Run("Perlin noise matches Perlin's reference code", Noise);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -300,5 +301,37 @@ internal static class Program
             codes.Add(code);
         }
         Check(codes.Count == 2000, "2000 codes, all different");
+    }
+
+    private static void Noise()
+    {
+        int[] perlin = EDXNoise.Table();
+        Check(Math.Abs(EDXNoise.Perlin(perlin, 3.14f, 42f, 7f) - 0.136919958784) < 2e-5, "Perlin(3.14, 42, 7) is the reference 0.13692: " + EDXNoise.Perlin(perlin, 3.14f, 42f, 7f));
+        var tables = new System.Collections.Generic.Dictionary<string, int[]> { { "perlin", perlin }, { "1836", EDXNoise.SeededTable(1836) }, { "-42", EDXNoise.SeededTable(-42) } };
+        foreach (var r in Rows("vrchat/tests/vectors/noise.tsv"))
+        {
+            int[] t = tables[r[0]];
+            float x = float.Parse(r[1], CultureInfo.InvariantCulture), y = float.Parse(r[2], CultureInfo.InvariantCulture), z = float.Parse(r[3], CultureInfo.InvariantCulture);
+            double want = double.Parse(r[4], CultureInfo.InvariantCulture), wantFbm = double.Parse(r[5], CultureInfo.InvariantCulture);
+            float got = EDXNoise.Perlin(t, x, y, z), fbm = EDXNoise.Fbm(t, x, y, z, 4, 2f, 0.5f);
+            // floats carry about 7 digits, so far from the origin the C# answers differ from Python's doubles a little
+            Check(Math.Abs(want - got) < 6e-4, $"Perlin {r[0]} at {x},{y},{z}: wanted {want}, got {got}");
+            Check(Math.Abs(wantFbm - fbm) < 4e-3, $"Fbm {r[0]} at {x},{y},{z}: wanted {wantFbm}, got {fbm}");
+        }
+        var rng = new Random(3);
+        for (int i = 0; i < 20000; i++)
+        {
+            float x = (float)(rng.NextDouble() * 200 - 100), y = (float)(rng.NextDouble() * 200 - 100), z = (float)(rng.NextDouble() * 200 - 100);
+            float n = EDXNoise.Perlin(perlin, x, y, z);
+            Check(n >= -1.05f && n <= 1.05f, "Perlin stays near -1 to 1: " + n);
+            float u = EDXNoise.Noise01(perlin, x, y, z);
+            Check(u >= 0f && u <= 1f, "Noise01 stays in 0 to 1: " + u);
+            float step = Math.Abs(EDXNoise.Perlin(perlin, x + 0.001f, y, z) - n);
+            Check(step < 0.02f, $"Perlin is smooth: a step of 0.001 moved it {step}");
+            if (i < 500) Equal(0f, EDXNoise.Perlin(perlin, (int)x, (int)y, (int)z), "zero on whole-number points");
+        }
+        Check(!EDXNoise.SeededTable(1).SequenceEqual(EDXNoise.SeededTable(2)), "different seeds, different tables");
+        Check(EDXNoise.SeededTable(5).Take(256).OrderBy(v => v).SequenceEqual(Enumerable.Range(0, 256)), "a seeded table is a permutation");
+        Equal(0f, EDXNoise.Fbm(perlin, 1.5f, 2.5f, 3.5f, 0, 2f, 0.5f), "no octaves, no noise");
     }
 }
