@@ -7,9 +7,9 @@
   "description": "UdonSharp building blocks by E_DX: SHA-256, daily seeds that every player shares with no networking, a seeded random generator, a listener events helper, the E_DX Rose UI shader (rounded panels, rings, scanlines) and an editor UI kit for building world-space boards. Installs into Assets/EDX Assets/Core.",
   "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
   "license": "MIT",
-  "licensesUrl": "https://github.com/Edx-X11/seedgen/blob/main/LICENSE",
-  "documentationUrl": "https://github.com/Edx-X11/seedgen/wiki/Udon-Core",
-  "changelogUrl": "https://github.com/Edx-X11/seedgen/blob/main/vrchat/vpm/com.edx-x11.udoncore/CHANGELOG.md",
+  "licensesUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Edx-X11/RBI-Seedgen/wiki/Udon-Core",
+  "changelogUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/vrchat/vpm/com.edx-x11.udoncore/CHANGELOG.md",
   "keywords": ["vrchat", "udon", "udonsharp", "sha256", "random", "daily", "ui", "shader"],
   "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4" }
 }

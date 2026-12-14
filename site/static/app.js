@@ -177,7 +177,7 @@
   })();
 
   // newest release of the jar, never claiming one that isn't there
-  fetch('https://api.github.com/repos/Edx-X11/seedgen/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+  fetch('https://api.github.com/repos/Edx-X11/RBI-Seedgen/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
     .then(function (r) { return r.status === 404 ? null : r.ok ? r.json() : Promise.reject(); })
     .then(function (rel) {
       var line = $('#release-line'), jar = rel && (rel.assets || []).find(function (a) { return /^seedgen-.*\.jar$/.test(a.name); });
@@ -186,7 +186,7 @@
       var a = document.createElement('a'); a.href = jar.browser_download_url; a.textContent = jar.name;
       line.append('Download ', a, ' from ' + (rel.name || rel.tag_name) + ' and run it with Java 21.');
     })
-    .catch(function () { $('#release-line').innerHTML = 'Couldn’t reach GitHub just now: see <a href="https://github.com/Edx-X11/seedgen/releases">the releases page</a>.'; });
+    .catch(function () { $('#release-line').innerHTML = 'Couldn’t reach GitHub just now: see <a href="https://github.com/Edx-X11/RBI-Seedgen/releases">the releases page</a>.'; });
 
   explain();
   drawVault();

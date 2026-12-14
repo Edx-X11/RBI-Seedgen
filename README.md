@@ -6,9 +6,9 @@
 A website, a free JSON API, and a Java 21 library and command with no dependencies. Themed with <a href="https://github.com/Edx-X11/E_DX-Rose">E_DX Rose</a>.</p>
 
 <p align="center">
-<a href="https://github.com/Edx-X11/seedgen/actions/workflows/ci.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/Edx-X11/seedgen/ci.yml?branch=main&style=for-the-badge&labelColor=160c12&color=8fd6a5&label=build"></a>
+<a href="https://github.com/Edx-X11/RBI-Seedgen/actions/workflows/ci.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/Edx-X11/RBI-Seedgen/ci.yml?branch=main&style=for-the-badge&labelColor=160c12&color=8fd6a5&label=build"></a>
 <a href="https://seeds.etworks.xyz/"><img alt="Website" src="https://img.shields.io/badge/website-seeds.etworks.xyz-e7a3ad?style=for-the-badge&labelColor=160c12"></a>
-<a href="https://github.com/Edx-X11/seedgen/wiki"><img alt="Wiki" src="https://img.shields.io/badge/wiki-read%20me-f3c1c9?style=for-the-badge&labelColor=160c12"></a>
+<a href="https://github.com/Edx-X11/RBI-Seedgen/wiki"><img alt="Wiki" src="https://img.shields.io/badge/wiki-read%20me-f3c1c9?style=for-the-badge&labelColor=160c12"></a>
 </p>
 
 <p align="center"><b><a href="https://seeds.etworks.xyz/">seeds.etworks.xyz</a></b>: make seeds in your browser, nothing sent anywhere.</p>
@@ -55,10 +55,10 @@ $ java -jar seedgen.jar random 20
 $ java -jar seedgen.jar export nbt 50 --out seeds.nbt
 ```
 
-Download the jar from [Releases](https://github.com/Edx-X11/seedgen/releases) when one is published, or build it:
+Download the jar from [Releases](https://github.com/Edx-X11/RBI-Seedgen/releases) when one is published, or build it:
 
 ```sh
-git clone https://github.com/Edx-X11/seedgen
+git clone https://github.com/Edx-X11/RBI-Seedgen
 cd seedgen && ./build.sh          # needs a Java 21 JDK; makes build/seedgen.jar and runs the tests
 ```
 
@@ -87,7 +87,7 @@ Seven packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in th
 | **RBI World Kit** | 27 world pieces grown from Maddie's cosy world: doors, Welcome Guide, Night Mode, guestbook, mirrors, tip jar, supporters board, lamps, moods, seats, stage voice, clocks and more. |
 | **RBI World Tools** | Editor only: LOD generator and fixer, room builder, light probe grid, texture canvas. |
 
-Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy, .NET's calendar and this repository's `spec/` files (over 130,000 checks), along with a check for C# that UdonSharp can't compile. A new package version is released on GitHub automatically when it reaches `main`. Read more in the [wiki](https://github.com/Edx-X11/seedgen/wiki).
+Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy, .NET's calendar and this repository's `spec/` files (over 130,000 checks), along with a check for C# that UdonSharp can't compile. A new package version is released on GitHub automatically when it reaches `main`. Read more in the [wiki](https://github.com/Edx-X11/RBI-Seedgen/wiki).
 
 ## Project layout
 
@@ -102,7 +102,7 @@ build.sh                              build and test with just a JDK
 
 ## Releases
 
-Releases happen on their own when a new version reaches `main`. Bumping `VERSION` publishes `seedgen-<version>.jar`. Bumping a VRChat package's version (with its CHANGELOG entry) publishes that package's VCC zip and .unitypackage. Both appear on the [Releases page](https://github.com/Edx-X11/seedgen/releases).
+Releases happen on their own when a new version reaches `main`. Bumping `VERSION` publishes `seedgen-<version>.jar`. Bumping a VRChat package's version (with its CHANGELOG entry) publishes that package's VCC zip and .unitypackage. Both appear on the [Releases page](https://github.com/Edx-X11/RBI-Seedgen/releases).
 
 ## Licence
 
