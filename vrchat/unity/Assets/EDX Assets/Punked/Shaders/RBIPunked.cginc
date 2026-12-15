@@ -26,5 +26,6 @@ float rbiGlitch(float v, float t, float amount)
 // RBI Atmos sets this every frame (0 dry to 1 soaked). Without Atmos it stays 0 unless the material overrides it.
 float _Udon_RBIWetness;
 float _Udon_RBIRain;
+float _Udon_RBILitShare, _Udon_RBILitClock;   // set by RBI City Clock when there is one
 
 #endif

@@ -20,6 +20,10 @@ namespace RBI.Punked
         public AudioSource clunk;
         public Light glowLight;
 
+        public const int Everyone = 0, JustMe = 1, Keepers = 2;
+        [Tooltip("Everyone: a click switches it for the whole instance. Just me: only for whoever clicks. Keepers: only the instance owner (or the master when the owner isn't here) can switch it, for everyone. Not by name: names change, and someone else could take one.")]
+        [Range(0, 2)] public int whoCanSwitch = JustMe;
+
         [UdonSynced] [HideInInspector] public bool isOn = true;   // synced sign state
         private MaterialPropertyBlock _block;
         private int _idOn, _idSeed;
@@ -41,6 +45,7 @@ namespace RBI.Punked
                 tubes[i].SetPropertyBlock(_block);
             }
             if (Networking.IsOwner(gameObject)) isOn = startOn;
+            if (whoCanSwitch == Keepers && !MayShare()) DisableInteractive = true;   // nothing to click for everyone else
             Show(isOn ? 1f : 0f, -1);
             if (buzz != null) buzz.mute = !isOn;
         }
@@ -50,9 +55,19 @@ namespace RBI.Punked
         public void _On() { Set(true); }
         public void _Off() { Set(false); }
 
+        private bool MayShare()
+        {
+            if (whoCanSwitch == Everyone) return true;
+            VRCPlayerApi me = Networking.LocalPlayer;
+            if (!Utilities.IsValid(me)) return false;
+            return me.isInstanceOwner || me.isMaster;
+        }
+
         private void Set(bool on)
         {
             if (on == isOn) return;
+            if (whoCanSwitch == JustMe) { _localOnly = true; isOn = on; _ready = true; Begin(); return; }
+            if (!MayShare()) return;
             if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
             isOn = on;
             RequestSerialization();
@@ -60,8 +75,11 @@ namespace RBI.Punked
             Begin();
         }
 
+        private bool _localOnly;
+
         public override void OnDeserialization()
         {
+            if (whoCanSwitch == JustMe && _localOnly) return;   // you've switched your own copy: others' clicks don't change it
             if (!_ready) { _ready = true; Show(isOn ? 1f : 0f, -1); if (buzz != null) buzz.mute = !isOn; return; }   // late joiner
             Begin();
         }

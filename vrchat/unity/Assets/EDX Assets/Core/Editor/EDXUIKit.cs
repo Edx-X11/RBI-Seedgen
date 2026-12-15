@@ -73,7 +73,9 @@ namespace RBI.Core
             rect.localScale = Vector3.one * metresPerPixel;
             var canvas = root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            root.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 10f;   // sharp text in world space
+            // Glyphs are drawn at font size x this. 2 is sharp in VR; 10 drew a 44 pt letter at 440 px in every size
+            // Best Fit tried, which overflowed Unity's font texture and dropped letters ("Welcoma n").
+            root.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = TextPixelsPerUnit;
             root.AddComponent<GraphicRaycaster>();
             root.AddComponent<VRCUiShape>();
             return root;
@@ -109,6 +111,36 @@ namespace RBI.Core
             return img;
         }
 
+        public const float TextPixelsPerUnit = 2f;
+
+        /// Fixes boards made before Udon Core 1.1.5, whose canvases drew text at 10x and lost letters: every world-space
+        /// canvas in the open scenes drawing at more than 3x is set to 2x. Nothing else changes.
+        [MenuItem("EDX Assets/Fix Missing Letters in World UI", false, 2)]
+        public static void FixText()
+        {
+            int fixedCount = 0;
+            foreach (var scaler in Object.FindObjectsOfType<CanvasScaler>(true))
+            {
+                var c = scaler.GetComponent<Canvas>();
+                if (c == null || c.renderMode != RenderMode.WorldSpace || scaler.dynamicPixelsPerUnit <= 3f) continue;
+                Undo.RecordObject(scaler, "Fix world UI text");
+                scaler.dynamicPixelsPerUnit = TextPixelsPerUnit;
+                EditorUtility.SetDirty(scaler);
+                fixedCount++;
+            }
+            foreach (var t in Object.FindObjectsOfType<Text>(true))
+            {
+                if (!t.resizeTextForBestFit || t.resizeTextMinSize >= t.resizeTextMaxSize * 0.6f) continue;
+                Undo.RecordObject(t, "Fix world UI text");
+                t.resizeTextMinSize = Mathf.Max(10, Mathf.RoundToInt(t.resizeTextMaxSize * 0.6f));   // fewer sizes to draw
+                EditorUtility.SetDirty(t);
+            }
+            if (fixedCount > 0) EditorSceneManager.MarkAllScenesDirty();
+            Debug.Log(fixedCount > 0
+                ? "[E_DX] Fixed " + fixedCount + " world UI canvas(es): text is drawn at " + TextPixelsPerUnit + "x now, so no more missing letters. Save the scene."
+                : "[E_DX] No world UI needed fixing.");
+        }
+
         public static Text Txt(GameObject parent, string name, float x, float y, float w, float h, string text, int size,
             Color color, TextAnchor align, FontStyle style = FontStyle.Normal, bool bestFit = true)
         {
@@ -122,7 +154,7 @@ namespace RBI.Core
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Truncate;
             t.resizeTextForBestFit = bestFit;
-            t.resizeTextMinSize = Mathf.Max(10, size / 2);
+            t.resizeTextMinSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.6f));   // fewer sizes for Best Fit to draw
             t.resizeTextMaxSize = size;
             t.raycastTarget = false;
             t.supportRichText = false;   // player-typed text can't restyle the board

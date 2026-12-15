@@ -7,8 +7,9 @@ Shader "RBI/Punked/Neon"
     Properties
     {
         _Colour ("Colour", Color) = (1, 0.25, 0.75, 1)
-        _Intensity ("Brightness (HDR)", Range(0, 20)) = 6
-        _Core ("White-hot core", Range(0, 1)) = 0.5
+        _Intensity ("Brightness (HDR)", Range(0, 20)) = 2.2
+        _Core ("White-hot core", Range(0, 1)) = 0.2
+        [Toggle] _KeepColour ("Keep the colour without bloom (turn off if your world has bloom)", Float) = 1
         _Hum ("Hum flicker", Range(0, 1)) = 0.08
         _Broken ("Broken (stutters)", Range(0, 1)) = 0
         _Seed ("Seed", Float) = 0
@@ -33,7 +34,7 @@ Shader "RBI/Punked/Neon"
                 UNITY_DEFINE_INSTANCED_PROP(float, _Seed)
             UNITY_INSTANCING_BUFFER_END(Props)
             float4 _Colour, _OffColour;
-            float _Intensity, _Core, _Hum, _Broken;
+            float _Intensity, _Core, _Hum, _Broken, _KeepColour;
 
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct v2f { float4 pos : SV_POSITION; float3 wn : TEXCOORD0; float3 wpos : TEXCOORD1; UNITY_FOG_COORDS(2) UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
@@ -65,6 +66,9 @@ Shader "RBI/Punked/Neon"
                 float3 v = normalize(_WorldSpaceCameraPos - i.wpos);
                 float facing = saturate(dot(normalize(i.wn), v));
                 float3 lit = lerp(_Colour.rgb, float3(1, 1, 1), _Core * pow(facing, 3.0)) * _Intensity;
+                // Without bloom, anything over 1 clips, and a bright pink (6, 1.5, 4.5) clips to white. Scaling the
+                // brightest channel back to 1 keeps the hue; with bloom, turn this off and let the HDR glow.
+                if (_KeepColour > 0.5) lit /= max(1.0, max(lit.r, max(lit.g, lit.b)));
                 float3 col = lerp(_OffColour.rgb, lit, power);
                 fixed4 o = fixed4(col, 1);
                 UNITY_APPLY_FOG(i.fogCoord, o);

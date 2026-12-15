@@ -1,8 +1,8 @@
 {
   "name": "com.edx-x11.udoncore",
   "displayName": "E_DX Udon Core",
-  "version": "1.1.4",
-  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.udoncore-1.1.4.zip",
+  "version": "1.1.5",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.udoncore-1.1.5.zip",
   "unity": "2022.3",
   "description": "UdonSharp building blocks by E_DX: SHA-256, daily seeds that every player shares with no networking, a seeded random generator, a listener events helper, the E_DX Rose UI shader (rounded panels, rings, scanlines) and an editor UI kit for building world-space boards. Installs into Assets/EDX Assets/Core. Includes the RBI Hub (EDX Assets > RBI Hub): one window for every E_DX package, with a setup checklist for your world, each package's tools as buttons, and the settings of every RBI piece in the scene.",
   "author": {

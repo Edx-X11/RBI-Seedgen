@@ -1,8 +1,8 @@
 {
   "name": "com.edx-x11.atmos",
   "displayName": "RBI Atmos",
-  "version": "1.1.2",
-  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.atmos-1.1.2.zip",
+  "version": "1.1.3",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.atmos-1.1.3.zip",
   "unity": "2022.3",
   "description": "Weather, daylight and sky for VRChat worlds, by E_DX. Eight weathers that fade into each other (rain, storms with lightning, snow, fog, neon rain), a sun that follows the real sky for your latitude (a day cycle, real time, or real time shared by everyone with summer time), a sky with drifting clouds and stars, baked lighting that changes with the time of day (save a day and a night bake, Unity or Bakery, and they blend), moving sunlight through windows in baked rooms, moods like Rainy night and Neon noir, plants that sway and bend round players, rain on the lens, a scrolling LED ticker and pop-up notices. Find it under EDX Assets > Atmos.",
   "author": {

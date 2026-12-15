@@ -31,6 +31,20 @@ namespace RBI.Punked
             return SceneView.lastActiveSceneView != null ? SceneView.lastActiveSceneView.pivot : Vector3.zero;
         }
 
+        /// Moves t to where the middle of the Scene view meets a collider, a couple of centimetres off it, its front
+        /// (-Z, where the tubes face) facing out. Leaves it where it is if the view looks at nothing.
+        private static void OnSurface(Transform t)
+        {
+            var view = SceneView.lastActiveSceneView;
+            if (view == null || view.camera == null) return;
+            Ray ray = view.camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            RaycastHit hit;
+            if (!Physics.Raycast(ray, out hit, 500f)) { Debug.Log("[RBI Punked] Nothing with a collider in the middle of the Scene view: the sign is at the view's pivot instead."); return; }
+            Vector3 up = Mathf.Abs(Vector3.Dot(hit.normal, Vector3.up)) > 0.95f ? Vector3.forward : Vector3.up;
+            t.rotation = Quaternion.LookRotation(-hit.normal, up);
+            t.position = hit.point + hit.normal * 0.02f;
+        }
+
         private static Material Mat(string name, string shader)
         {
             Folders();
@@ -160,20 +174,42 @@ namespace RBI.Punked
         {
             private string text = "OPEN";
             private Color colour = new Color(1f, 0.25f, 0.75f);
-            private float letterHeight = 0.5f;
-            private bool spell = false;
-            private float broken = 0f;
+            private float letterHeight = 0.5f, glow = 2.2f, thickness = 1f, broken = 0f;
+            private bool spell = false, backboard = true, onSurface = true;
+            private Color boardColour = new Color(0.086f, 0.047f, 0.07f);
+            private int who = RBINeonSign.JustMe;
+            private static readonly string[] Who = { "Everyone (switches it for everyone)", "Just whoever clicks (only for them)", "Keepers only (for everyone)" };
 
-            public static void Open() { GetWindow<NeonSignWindow>(true, "RBI Neon Sign", true).minSize = new Vector2(320, 200); }
+            public static void Open()
+            {
+                var w = GetWindow<NeonSignWindow>(true, "RBI Neon Sign", true);
+                w.minSize = new Vector2(440, 380);
+                w.maxSize = new Vector2(640, 420);
+            }
 
             private void OnGUI()
             {
-                text = EditorGUILayout.TextField("Words (A–Z, 0–9)", text);
+                EditorGUIUtility.labelWidth = 190;   // room for the longer labels
+                text = EditorGUILayout.TextField(new GUIContent("Words", "A-Z, 0-9 and - . ' : ! / + &. Anything else is left as a gap."), text);
+                string gaps = "";
+                foreach (char ch in (text ?? "").ToUpperInvariant()) if (ch != ' ' && RBITextureCanvas.GlyphBits(ch) == null && gaps.IndexOf(ch) < 0) gaps += ch;
+                EditorGUILayout.LabelField(" ", gaps.Length == 0 ? "Every letter can be drawn." : "Left as gaps: " + gaps, EditorStyles.miniLabel);
                 colour = EditorGUILayout.ColorField("Colour", colour);
+                glow = EditorGUILayout.Slider(new GUIContent("Glow strength", "How bright the tubes are. Without post-processing bloom the colour is kept; with bloom, higher means a bigger glow."), glow, 0.5f, 8f);
                 letterHeight = EditorGUILayout.Slider("Letter height (m)", letterHeight, 0.1f, 3f);
+                thickness = EditorGUILayout.Slider("Tube thickness", thickness, 0.5f, 2f);
                 spell = EditorGUILayout.Toggle("Spell out when switched on", spell);
                 broken = EditorGUILayout.Slider("Broken (stutters)", broken, 0f, 1f);
-                if (GUILayout.Button("Make the sign", GUILayout.Height(30))) { MakeNeon(text, colour, letterHeight, spell, broken); Close(); }
+                backboard = EditorGUILayout.Toggle("Backboard", backboard);
+                using (new EditorGUI.DisabledScope(!backboard)) boardColour = EditorGUILayout.ColorField("Backboard colour", boardColour);
+                who = EditorGUILayout.Popup(new GUIContent("Who can switch it", "Keepers: the instance owner, or the master when the owner isn't here."), who, Who);
+                onSurface = EditorGUILayout.Toggle(new GUIContent("Put it on the wall I'm looking at", "Places the sign where the middle of the Scene view meets a collider, facing out from it."), onSurface);
+                EditorGUILayout.Space();
+                if (GUILayout.Button("Make the sign", GUILayout.Height(30)))
+                {
+                    MakeNeon(text, colour, letterHeight, spell, broken, glow, thickness, backboard, boardColour, who, onSurface);
+                    Close();
+                }
             }
         }
 
@@ -211,23 +247,31 @@ namespace RBI.Punked
 
         public static void MakeNeon(string text, Color colour, float height, bool spell, float broken)
         {
+            MakeNeon(text, colour, height, spell, broken, 2.2f, 1f, true, new Color(0.086f, 0.047f, 0.07f), RBINeonSign.JustMe, false);
+        }
+
+        public static void MakeNeon(string text, Color colour, float height, bool spell, float broken, float glow, float thickness,
+            bool backboard, Color boardColour, int who, bool onSurface)
+        {
             EDXUIKit.WhenReady("the neon sign", new Type[] { typeof(RBINeonSign) }, () =>
             {
                 var root = new GameObject("RBI Neon Sign (" + text + ")");
                 Undo.RegisterCreatedObjectUndo(root, "Neon sign");
                 root.transform.position = Here();
-                float cell = height / 6f, thick = cell * 0.35f;
-                string key = ColorUtility.ToHtmlStringRGB(colour) + (broken > 0f ? "_b" : "");
+                if (onSurface) OnSurface(root.transform);
+                float cell = height / 6f, thick = cell * 0.35f * thickness;
+                string key = ColorUtility.ToHtmlStringRGB(colour) + (broken > 0f ? "_b" : "") + "_g" + Mathf.RoundToInt(glow * 10);
                 Material m = Mat("RBI Neon " + key, "RBI/Punked/Neon");
                 m.SetColor("_Colour", colour);
                 m.SetFloat("_Broken", broken);
+                m.SetFloat("_Intensity", glow);
                 var tubes = new List<Renderer>();
                 float x = -(text.Length * 6f * cell) / 2f;
                 foreach (char ch in text.ToUpperInvariant())
                 {
                     if (ch != ' ')
                     {
-                        Mesh mesh = LetterTube(ch, cell, thick, "RBI Neon " + (int)ch + " " + Mathf.RoundToInt(height * 100));
+                        Mesh mesh = LetterTube(ch, cell, thick, "RBI Neon " + (int)ch + " " + Mathf.RoundToInt(height * 100) + "_" + Mathf.RoundToInt(thickness * 100));
                         if (mesh != null)
                         {
                             var go = new GameObject("Letter " + ch);
@@ -247,18 +291,29 @@ namespace RBI.Punked
                 back.transform.SetParent(root.transform, false);
                 back.transform.localPosition = new Vector3(-cell * 0.5f, height * 0.5f, cell * 0.6f);
                 back.transform.localScale = new Vector3(text.Length * 6f * cell + cell * 2f, height + cell * 3f, cell * 0.3f);
-                back.GetComponent<Renderer>().sharedMaterial = Mat("RBI Neon Backboard", "Standard");
+                Material boardMat = Mat("RBI Neon Backboard " + ColorUtility.ToHtmlStringRGB(boardColour), "Standard");
+                boardMat.color = boardColour;
+                boardMat.SetFloat("_Glossiness", 0.35f);
+                back.GetComponent<Renderer>().sharedMaterial = boardMat;
+                if (!backboard)
+                {
+                    // no board to see, but keep a collider to click
+                    back.GetComponent<Renderer>().enabled = false;
+                }
                 var light = new GameObject("Glow").AddComponent<Light>();
                 light.transform.SetParent(root.transform, false);
-                light.transform.localPosition = new Vector3(0f, height * 0.5f, -height);
-                light.type = LightType.Point; light.color = colour; light.range = height * 6f; light.intensity = 1.5f;
-                light.lightmapBakeType = LightmapBakeType.Mixed;
+                light.transform.localPosition = new Vector3(0f, height * 0.5f, -height * 0.6f);
+                light.type = LightType.Point; light.color = colour; light.range = height * 3f; light.intensity = 1.2f;
+                // Realtime: the sign dims and switches it, and a baked light would stay lit on the walls when it's off.
+                light.lightmapBakeType = LightmapBakeType.Realtime;
+                light.shadows = LightShadows.None;
                 var sign = back.AddUdonSharpComponent<RBINeonSign>();
+                sign.whoCanSwitch = who;
                 sign.tubes = tubes.ToArray();
                 sign.spellOut = spell;
                 sign.glowLight = light;
                 EditorUtility.SetDirty(sign);
-                Done(root, "Neon sign made: click the backboard in VRChat to switch it. Letters it can't draw (only A–Z, 0–9 and - . ' : ! / + &) are left as gaps.");
+                Done(root, "Neon sign made: click it in VRChat to switch it (" + (who == RBINeonSign.JustMe ? "just for whoever clicks" : who == RBINeonSign.Keepers ? "keepers only, for everyone" : "for everyone") + "). Letters it can't draw (only A–Z, 0–9 and - . ' : ! / + &) are left as gaps.");
             });
         }
 
@@ -282,7 +337,7 @@ namespace RBI.Punked
                 r.sharedMaterial = m;
                 n++;
             }
-            Debug.Log("[RBI Punked] " + n + " building(s) given lit windows, one window about every 3.2 m. Each face of a cube shows its own grid; a box UV'd 0 to 1 per face works best. Add RBI City Clock to make the lights follow the time.");
+            Debug.Log("[RBI Punked] " + n + " building(s) given lit windows, one window about every 3.2 m. Each face of a cube shows its own grid; a box UV'd 0 to 1 per face works best. With an RBI City Clock in the world they follow the time by themselves; without one they keep the material's share of lit rooms.");
         }
 
         [MenuItem(Menu + "Create Street Lamp with Haze", false, 23)]
@@ -346,7 +401,7 @@ namespace RBI.Punked
                     if (r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name == "RBI/Punked/Lit Windows") list.Add(r);
                 cw.buildings = list.ToArray();
                 EditorUtility.SetDirty(cw);
-                Done(go, "City clock made with " + list.Count + " lit building(s). Make more buildings lit, then run this again (or add them to its list).");
+                Done(go, "City clock made. Every Lit Windows building follows it, including ones you make later (" + list.Count + " in the scene now).");
             });
         }
 

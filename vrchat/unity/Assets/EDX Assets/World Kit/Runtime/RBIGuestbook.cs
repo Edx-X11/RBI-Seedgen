@@ -118,6 +118,18 @@ namespace RBI.WorldKit
             Refresh();
         }
 
+        /// Wipes this instance's book for everyone. Only the instance owner (or the master, in group and public instances
+        /// with no owner here) can: wire a button to it for a keepers' corner. The book holds display names only, no typed text.
+        public void _ClearBook()
+        {
+            VRCPlayerApi me = Networking.LocalPlayer;
+            if (!Utilities.IsValid(me) || !(me.isInstanceOwner || me.isMaster)) return;
+            if (!Networking.IsOwner(gameObject)) Networking.SetOwner(me, gameObject);
+            log = "";
+            RequestSerialization();
+            Refresh();
+        }
+
         public override void OnVRCPlusMassGift(VRCPlayerApi gifter, int numGifts)
         {
             string giver = Utilities.IsValid(gifter) ? gifter.displayName : "Someone";

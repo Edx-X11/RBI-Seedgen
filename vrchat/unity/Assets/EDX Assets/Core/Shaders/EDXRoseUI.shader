@@ -128,17 +128,33 @@ Shader "E_DX/Rose UI"
 
                 // The Image's aspect ratio from how fast the UVs change across the screen, so one material
                 // fits every size. Units below are "shares of the Image's height".
-                float2 dx = fwidth(i.uv);
-                float aspect = dx.y / max(dx.x, 1e-6);
+                // The Image's width:height from how its canvas position changes with its UVs. Exact from any angle
+                // (screen-space fwidth alone misjudges it when the board is seen at a slant, which shrank and shifted
+                // panels away from their text). Images are axis-aligned on their canvas: u runs along x, v along y.
+                float2 uvx = ddx(i.uv), uvy = ddy(i.uv);
+                float2 px = ddx(i.worldPos.xy), py = ddy(i.worldPos.xy);
+                float det = uvx.x * uvy.y - uvy.x * uvx.y;
+                float aspect;
+                if (abs(det) > 1e-12)
+                {
+                    float w = abs((px.x * uvy.y - py.x * uvx.y) / det);   // canvas units per 1 of u
+                    float h = abs((uvx.x * py.y - uvy.x * px.y) / det);   // canvas units per 1 of v
+                    aspect = w / max(h, 1e-6);
+                }
+                else
+                {
+                    float2 dx = fwidth(i.uv);
+                    aspect = dx.y / max(dx.x, 1e-6);
+                }
                 float2 p = (i.uv - 0.5) * float2(aspect, 1.0);
                 float aa = max(fwidth(p.y), 1e-5);   // one pixel, for smooth edges
 
                 fixed4 col;
                 if (_Mode < 0.5)
                 {
-                    // Panel. The glow sits inside the Image's edge, so leave a little room if it's on.
-                    float inset = _Glow > 0.001 ? _GlowSize : 0.0;
-                    float2 halfSize = float2(aspect * 0.5, 0.5) - inset;
+                    // Panel: fills the whole Image, so it always sits exactly behind what's laid out on it. The glow is
+                    // drawn just inside the edge.
+                    float2 halfSize = float2(aspect * 0.5, 0.5);
                     float r = min(_Radius, min(halfSize.x, halfSize.y));
                     float d = roundedBox(p, halfSize, r);
                     float inside = 1.0 - smoothstep(-aa, aa, d);
@@ -147,9 +163,8 @@ Shader "E_DX/Rose UI"
                     col.a *= inside;
                     if (_Glow > 0.001)
                     {
-                        float g = (1.0 - smoothstep(0.0, _GlowSize, d)) * step(0.0, d) * _Glow;
-                        col.rgb = lerp(_GlowColor.rgb, col.rgb, col.a);
-                        col.a = max(col.a, g * g * _GlowColor.a);
+                        float g = (1.0 - smoothstep(0.0, _GlowSize, -d)) * inside * _Glow;
+                        col.rgb = lerp(col.rgb, _GlowColor.rgb, g * g * 0.6);
                     }
                 }
                 else

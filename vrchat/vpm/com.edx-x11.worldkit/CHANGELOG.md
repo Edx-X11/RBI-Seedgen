@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 (2026-12-15)
+
+- Welcome Guide: the open tab and the mirrors' current setting light up instead of greying out; headings are rose, and the "Don't show when I arrive" label is readable size.
+- Mirrors no longer change when the mirror itself is clicked (easy to do by accident); turn on Click To Change to have it back.
+- Guestbook: _ClearBook lets the instance owner wipe the book.
+
 ## 1.0.3 (2026-12-15)
 
 - Fixed: the Mood Switch's ambient tint did nothing in scenes lit by their skybox. It now switches the scene to a plain ambient colour.

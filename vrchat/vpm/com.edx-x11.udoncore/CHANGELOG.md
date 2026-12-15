@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.5 (2026-12-15)
+
+- Fixed: letters missing from world UI ("Welcoma n", "Fumiture"). Boards drew text at 10x, which overflowed Unity's font texture; they now draw at 2x, still sharp in VR. **EDX Assets > Fix Missing Letters in World UI** (or the RBI Hub's check) fixes boards you've already made.
+- Fixed: panels shrank and shifted away from their text when seen at a slant (titles and Close hung outside). Panels now fill their space exactly from any angle; the glow sits inside the edge.
+- RBI Hub: new scene checks: an extra EventSystem, the reference camera, world text, Manual-sync scripts beside Object Sync, negative-scale colliders, Unity baking alongside Bakery, store IDs to fill in before upload, keepers chosen by name, and links that need Allow Untrusted URLs.
+
 ## 1.1.4 (2026-12-15)
 
 - The RBI Hub lists RBI Terrain (real places from open map data).

@@ -161,7 +161,7 @@ namespace RBI.Seeds
             shownLabel = label == null ? "" : label;
             hasShown = true;
             if (resultLabelText != null) resultLabelText.text = shownLabel;
-            if (resultSeedText != null) resultSeedText.text = seed.ToString();
+            if (resultSeedText != null) resultSeedText.text = SeedRules.Grouped(seed);   // easier to read out; the box below has it plain
             if (idField != null) idField.text = seed.ToString();   // seeds can be selected and copied too
             EDXEvents.Send(listeners, seedShownEvent);
         }

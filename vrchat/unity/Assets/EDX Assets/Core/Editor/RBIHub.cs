@@ -331,8 +331,188 @@ namespace RBI.Core
                 fixLabel = "Show them",
                 fix = () => Selection.objects = Object.FindObjectsOfType<Light>().Where(l => l.enabled && l.lightmapBakeType == LightmapBakeType.Realtime && l.shadows != LightShadows.None).Select(l => (Object)l.gameObject).ToArray(),
             });
+            AddSceneChecks(list);
             return list;
         }
+
+        // ---------------------------------------------------------------- scene health (any world, not just E_DX pieces)
+
+        private static void AddSceneChecks(List<Check> list)
+        {
+            list.Add(new Check
+            {
+                title = "No EventSystem of your own",
+                why = "VRChat brings its own EventSystem. A second one in the scene gives \"There can be only one active EventSystem\" and can stop UI clicks working.",
+                done = () => Object.FindObjectsOfType<UnityEngine.EventSystems.EventSystem>(true).Length == 0,
+                fixLabel = "Remove it",
+                fix = () =>
+                {
+                    foreach (var es in Object.FindObjectsOfType<UnityEngine.EventSystems.EventSystem>(true))
+                    {
+                        if (es.gameObject.GetComponents<Component>().Length <= 4) Undo.DestroyObjectImmediate(es.gameObject);   // just the EventSystem and its input module
+                        else Undo.DestroyObjectImmediate(es);
+                    }
+                },
+            });
+            list.Add(new Check
+            {
+                title = "Reference camera",
+                why = "The scene has a camera but VRCWorld doesn't use it: set it as the Reference Camera so its clip planes and post-processing apply to players (or delete the camera).",
+                done = () =>
+                {
+                    var d = Object.FindObjectOfType<VRC.SDKBase.VRC_SceneDescriptor>();
+                    return d == null || d.ReferenceCamera != null || Object.FindObjectsOfType<Camera>().All(c => c.targetTexture != null);
+                },
+                fixLabel = "Use the main camera",
+                fix = () =>
+                {
+                    var d = Object.FindObjectOfType<VRC.SDKBase.VRC_SceneDescriptor>();
+                    var cam = Camera.main != null ? Camera.main : Object.FindObjectsOfType<Camera>().FirstOrDefault(c => c.targetTexture == null);
+                    if (d == null || cam == null) return;
+                    Undo.RecordObject(d, "Reference camera");
+                    d.ReferenceCamera = cam.gameObject;
+                    cam.gameObject.SetActive(false);   // VRChat copies its settings; the camera itself shouldn't render
+                    EditorUtility.SetDirty(d);
+                },
+            });
+            list.Add(new Check
+            {
+                title = "World text drawn sharp, no missing letters",
+                why = "Boards made before Udon Core 1.1.5 draw their text at 10x, which overflows Unity's font texture and drops letters (\"Welcoma n\").",
+                done = () => !Object.FindObjectsOfType<UnityEngine.UI.CanvasScaler>(true).Any(c => c.dynamicPixelsPerUnit > 3f && c.GetComponent<Canvas>() != null && c.GetComponent<Canvas>().renderMode == RenderMode.WorldSpace),
+                fixLabel = "Fix the letters",
+                fix = EDXUIKit.FixText,
+            });
+            list.Add(new Check
+            {
+                title = "Synced scripts beside Object Sync",
+                why = "A Udon script set to Manual sync on an object with VRC Object Sync may not send its values. Set it to Continuous, or move it to a child.",
+                done = () => ManualBesideObjectSync().Length == 0,
+                fixLabel = "Show them",
+                fix = () => Selection.objects = ManualBesideObjectSync(),
+            });
+            list.Add(new Check
+            {
+                title = "No negative scale on colliders",
+                why = "Box colliders can't be flipped with a -1 scale (\"BoxCollider does not support negative scale\"). Flip with a 180° turn instead.",
+                done = () => NegativeColliders().Length == 0,
+                fixLabel = "Show them",
+                fix = () => Selection.objects = NegativeColliders(),
+            });
+            if (Find("ftRenderLightmap") != null || Find("ftLightmapsStorage") != null)
+                list.Add(new Check
+                {
+                    title = "Unity's own baking off (Bakery is here)",
+                    why = "With Auto Generate on, Unity's lightmapper bakes alongside Bakery: slow, and its lighting data then clashes with Bakery's.",
+                    done = () => { try { return !Lightmapping.lightingSettings.autoGenerate; } catch { return true; } },
+                    fixLabel = "Turn it off",
+                    fix = () => { try { Lightmapping.lightingSettings.autoGenerate = false; EditorUtility.SetDirty(Lightmapping.lightingSettings); } catch { } },
+                });
+            string[] unset = StoreNotSetUp();
+            if (unset.Length > 0)
+                list.Add(new Check
+                {
+                    title = "Fill in before upload: store IDs",
+                    why = "These have no product, listing or group ID yet: " + string.Join(", ", unset) + ". Copy them from vrchat.com > Marketplace.",
+                    done = () => StoreNotSetUp().Length == 0,
+                    fixLabel = "Show them",
+                    fix = () => Selection.objects = StoreObjects(),
+                    optional = true,
+                });
+            if (NamedKeeperBrokers().Length > 0)
+                list.Add(new Check
+                {
+                    title = "Keepers chosen by name",
+                    why = "A Data Broker trusts players by display name. If a keeper changes name they lose access, and whoever takes that name later gets it. Instance Owner or a group role is safer.",
+                    done = () => NamedKeeperBrokers().Length == 0,
+                    fixLabel = "Show them",
+                    fix = () => Selection.objects = NamedKeeperBrokers(),
+                    optional = true,
+                });
+            string[] untrusted = UntrustedUrls();
+            if (untrusted.Length > 0)
+                list.Add(new Check
+                {
+                    title = "Links players must allow",
+                    why = "These load from sites VRChat doesn't trust by default (" + string.Join(", ", untrusted) + "): they only work for players with Allow Untrusted URLs on. Say so in your world, or use a trusted host such as github.io.",
+                    done = () => false,
+                    fixLabel = "Show them",
+                    fix = () => Selection.objects = UntrustedUrlObjects(),
+                    optional = true,
+                });
+        }
+
+        private static Object[] ManualBesideObjectSync()
+        {
+            return Object.FindObjectsOfType<VRC.Udon.UdonBehaviour>(true)
+                .Where(u => u.SyncMethod == VRC.SDKBase.Networking.SyncType.Manual && u.GetComponent<VRC.SDK3.Components.VRCObjectSync>() != null)
+                .Select(u => (Object)u.gameObject).Distinct().ToArray();
+        }
+
+        private static Object[] NegativeColliders()
+        {
+            return Object.FindObjectsOfType<BoxCollider>(true)
+                .Where(c => { Vector3 s = c.transform.lossyScale; return s.x < 0 || s.y < 0 || s.z < 0; })
+                .Select(c => (Object)c.gameObject).ToArray();
+        }
+
+        private static IEnumerable<MonoBehaviour> Scripts(string typeName)
+        {
+            Type t = Find(typeName);
+            if (t == null) return Enumerable.Empty<MonoBehaviour>();
+            return Object.FindObjectsOfType(t, true).OfType<MonoBehaviour>();
+        }
+
+        private static string Field(object o, string name)
+        {
+            var f = o.GetType().GetField(name, BindingFlags.Public | BindingFlags.Instance);
+            var v = f == null ? null : f.GetValue(o);
+            return v == null ? "" : v.ToString().Trim();
+        }
+
+        private static IEnumerable<MonoBehaviour> StoreScripts()
+        {
+            return Scripts("RBI.WorldKit.RBITipJar").Concat(Scripts("RBI.WorldKit.RBIStoreButton"));
+        }
+
+        private static bool Unset(MonoBehaviour m)
+        {
+            if (m.GetType().Name == "RBITipJar") return Field(m, "tipListingId").Length == 0;
+            var f = m.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance).Where(x => x.FieldType == typeof(string) && (x.Name.ToLower().Contains("id"))).ToArray();
+            return f.Length > 0 && f.All(x => Field(m, x.Name).Length == 0);
+        }
+
+        private static string[] StoreNotSetUp() { return StoreScripts().Where(Unset).Select(m => m.gameObject.name).Distinct().ToArray(); }
+        private static Object[] StoreObjects() { return StoreScripts().Where(Unset).Select(m => (Object)m.gameObject).ToArray(); }
+
+        private static Object[] NamedKeeperBrokers()
+        {
+            return Scripts("RBI.Core.RBIDataBroker").Where(m => Field(m, "keeperRule") == "1").Select(m => (Object)m.gameObject).ToArray();
+        }
+
+        private static readonly string[] TrustedHosts = { "github.io", "githubusercontent.com", "youtube.com", "youtu.be", "vrcdn.", "twitch.tv", "vimeo.com", "soundcloud.com", "pastebin.com", "dropbox", "imgur.com", "vrchat.cloud", "vrchat.com" };
+
+        private static IEnumerable<KeyValuePair<MonoBehaviour, string>> Urls()
+        {
+            foreach (var m in Object.FindObjectsOfType<MonoBehaviour>(true))
+            {
+                if (m == null || m.GetType().Assembly.GetName().Name.StartsWith("VRC")) continue;
+                foreach (var f in m.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+                {
+                    if (f.FieldType != typeof(VRC.SDKBase.VRCUrl)) continue;
+                    var u = f.GetValue(m) as VRC.SDKBase.VRCUrl;
+                    string s = u == null ? "" : u.Get();
+                    if (string.IsNullOrEmpty(s) || !s.StartsWith("http")) continue;
+                    string host;
+                    try { host = new Uri(s).Host; } catch { continue; }
+                    if (TrustedHosts.Any(h => host.Contains(h))) continue;
+                    yield return new KeyValuePair<MonoBehaviour, string>(m, host);
+                }
+            }
+        }
+
+        private static string[] UntrustedUrls() { return Urls().Select(p => p.Value).Distinct().ToArray(); }
+        private static Object[] UntrustedUrlObjects() { return Urls().Select(p => (Object)p.Key.gameObject).Distinct().ToArray(); }
 
         private static void AddReflectionProbe()
         {

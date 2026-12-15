@@ -84,7 +84,7 @@ namespace RBI.BaaBucks
                 var pickup = root.AddComponent<VRCPickup>();
                 pickup.AutoHold = VRC.SDKBase.VRC_Pickup.AutoHoldMode.Yes;
                 pickup.InteractionText = Names[i];
-                pickup.UseText = "Sip";
+                pickup.UseText = "";   // bottles: no sipping (only cans fizz); tick Can Style on the drink to make it a sipping can
                 root.AddComponent<VRCObjectSync>();
 
                 // liquid
@@ -107,6 +107,7 @@ namespace RBI.BaaBucks
 
                 var drink = root.AddUdonSharpComponent<RBIBaaDrink>();
                 drink.drinkName = Names[i] + (i == 3 ? " " + Lines[i] : "");
+                drink.canStyle = false;
                 drink.liquid = liquid.GetComponent<Renderer>();
                 drink.sipSound = sip;
                 EditorUtility.SetDirty(drink);
@@ -187,6 +188,28 @@ namespace RBI.BaaBucks
             return m;
         }
 
+        /// A prize card's picture: the capsule in its colour (top) and cream (bottom), with the prize's first letter.
+        private static Sprite CapsuleIcon(int i, int n)
+        {
+            Folders();
+            Color top = Color.HSVToRGB(i / (float)n, 0.45f, 1f), cream = new Color(0.97f, 0.93f, 0.86f);
+            var c = new RBITextureCanvas(128, 128, new Color(0, 0, 0, 0));
+            c.Disc(64, 64, 58, new Color(0.08f, 0.04f, 0.06f, 1f));
+            c.Disc(64, 64, 54, cream);
+            for (int y = 64; y < 128; y++) for (int x = 0; x < 128; x++)
+                    if ((x - 64) * (x - 64) + (y - 64) * (y - 64) <= 54 * 54) c.Set(x, y, top);
+            c.Rect(10, 62, 108, 4, new Color(0.08f, 0.04f, 0.06f, 1f));
+            c.Disc(46, 92, 9, new Color(1f, 1f, 1f, 0.75f));   // shine
+            c.Text(CapsuleNames[i].Substring(0, 1), 64, 36, 4, new Color(0.25f, 0.12f, 0.18f));
+            Texture2D tex = c.SaveAlbedo(Generated, "Baa Capsule Icon " + i, TextureWrapMode.Clamp);
+            string path = AssetDatabase.GetAssetPath(tex);
+            var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+            ti.textureType = TextureImporterType.Sprite;
+            ti.alphaIsTransparency = true;
+            ti.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
         private static Material LabelMat(int i)
         {
             Material m = NewMat("Baa Label " + Names[i], "Standard", "Standard");
@@ -250,31 +273,73 @@ namespace RBI.BaaBucks
         /// A short "gulp" made from scratch, saved as a WAV the first time.
         private static AudioClip SipSound()
         {
-            string path = Generated + "/Baa Sip.wav";
+            return Sound("Baa Sip", 0.45f, 7, (t, rng) =>
+            {
+                float gulp = Mathf.Sin(2f * Mathf.PI * (180f + 260f * t) * t) * Mathf.Exp(-Mathf.Pow((t - 0.12f) / 0.05f, 2f));
+                float fizz = (float)(rng.NextDouble() * 2 - 1) * 0.25f * Mathf.Clamp01((t - 0.1f) * 8f) * Mathf.Exp(-(t - 0.1f) * 6f);
+                return (gulp * 0.8f + fizz) * 0.8f;
+            });
+        }
+
+        /// A drink dropping: a soft thunk, then two bright notes.
+        private static AudioClip VendSound()
+        {
+            return Sound("Baa Vend", 0.7f, 11, (t, rng) =>
+            {
+                float thunk = Mathf.Sin(2f * Mathf.PI * 90f * t) * Mathf.Exp(-t * 28f) + (float)(rng.NextDouble() * 2 - 1) * 0.3f * Mathf.Exp(-t * 60f);
+                float n1 = t > 0.18f ? Mathf.Sin(2f * Mathf.PI * 880f * t) * Mathf.Exp(-(t - 0.18f) * 9f) : 0f;
+                float n2 = t > 0.3f ? Mathf.Sin(2f * Mathf.PI * 1318.5f * t) * Mathf.Exp(-(t - 0.3f) * 7f) : 0f;
+                return thunk * 0.7f + (n1 + n2) * 0.25f;
+            });
+        }
+
+        /// "Not enough": two low, short buzzes.
+        private static AudioClip DeniedSound()
+        {
+            return Sound("Baa Denied", 0.45f, 13, (t, rng) =>
+            {
+                bool on = (t > 0.02f && t < 0.15f) || (t > 0.24f && t < 0.37f);
+                float tone = Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 150f * t)) * 0.5f + Mathf.Sin(2f * Mathf.PI * 300f * t) * 0.3f;
+                return on ? tone * 0.35f : 0f;
+            });
+        }
+
+        /// Writes a mono 16-bit WAV, made once and kept in the Generated folder.
+        private static AudioClip Sound(string name, float seconds, int seed, Func<float, System.Random, float> wave)
+        {
+            Folders();
+            string path = Generated + "/" + name + ".wav";
             AudioClip existing = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
             if (existing != null) return existing;
             const int Rate = 22050;
-            int n = Rate * 45 / 100;
-            var s = new short[n];
-            var rng = new System.Random(7);
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)Rate;
-                float gulp = Mathf.Sin(2f * Mathf.PI * (180f + 260f * t) * t) * Mathf.Exp(-Mathf.Pow((t - 0.12f) / 0.05f, 2f));
-                float fizz = (float)(rng.NextDouble() * 2 - 1) * 0.25f * Mathf.Clamp01((t - 0.1f) * 8f) * Mathf.Exp(-(t - 0.1f) * 6f);
-                s[i] = (short)Mathf.RoundToInt(Mathf.Clamp((gulp * 0.8f + fizz) * 0.8f, -1f, 1f) * 32767f);
-            }
+            int n = Mathf.RoundToInt(Rate * seconds);
+            var rng = new System.Random(seed);
             using (var ms = new System.IO.MemoryStream())
             using (var w = new System.IO.BinaryWriter(ms))
             {
                 w.Write(new[] { 'R', 'I', 'F', 'F' }); w.Write(36 + n * 2); w.Write(new[] { 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ' });
                 w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(Rate); w.Write(Rate * 2); w.Write((short)2); w.Write((short)16);
                 w.Write(new[] { 'd', 'a', 't', 'a' }); w.Write(n * 2);
-                foreach (short v in s) w.Write(v);
+                for (int i = 0; i < n; i++)
+                {
+                    float fade = Mathf.Clamp01((n - i) / (Rate * 0.02f));   // no click at the end
+                    w.Write((short)Mathf.RoundToInt(Mathf.Clamp(wave(i / (float)Rate, rng) * fade, -1f, 1f) * 32767f));
+                }
                 System.IO.File.WriteAllBytes(path, ms.ToArray());
             }
             AssetDatabase.ImportAsset(path);
             return AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        }
+
+        private static AudioSource SoundAt(GameObject go, AudioClip clip, float volume)
+        {
+            var a = go.AddComponent<AudioSource>();
+            a.playOnAwake = false;
+            a.spatialBlend = 1f;
+            a.maxDistance = 8f;
+            a.volume = volume;
+            a.clip = clip;
+            return a;
         }
 
         // ------------------------------------------------------------------ wallet
@@ -299,6 +364,14 @@ namespace RBI.BaaBucks
             w = go.AddUdonSharpComponent<RBIWallet>();
             var earner = go.AddUdonSharpComponent<RBIBaaEarner>();
             earner.wallet = w;
+            // A small board showing your balance, so it's somewhere in the world from the start (move it anywhere).
+            var scene = go.scene;
+            GameObject board = EDXUIKit.Canvas(scene, "Balance Board", 420, 150, 0.0011f);
+            board.transform.SetParent(go.transform, false);
+            board.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+            EDXUIKit.Img(board, "Background", 0, 0, 420, 150, EDXUIKit.Night, false, EDXUIKit.PanelMaterial("Board", 0.12f, 0.004f));
+            EDXUIKit.Txt(board, "Title", 24, 14, 372, 40, "Your BaaBucks", 24, EDXUIKit.Dim, TextAnchor.MiddleLeft);
+            w.balanceText = EDXUIKit.Txt(board, "Balance", 24, 56, 372, 74, "", 48, EDXUIKit.Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             EditorUtility.SetDirty(w);
             EditorUtility.SetDirty(earner);
             EditorSceneManager.MarkSceneDirty(go.scene);
@@ -352,6 +425,8 @@ namespace RBI.BaaBucks
                 UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(vm);
                 vm.wallet = wallet;
                 vm.tray = tray;
+                vm.vendSound = SoundAt(root, VendSound(), 0.7f);
+                vm.deniedSound = SoundAt(root, DeniedSound(), 0.5f);
                 vm.screen = screen;
                 vm.slotNames = new string[Names.Length];
                 vm.prices = new int[Names.Length];
@@ -509,6 +584,8 @@ namespace RBI.BaaBucks
                 g.prizes = new GameObject[CapsuleNames.Length];
                 g.prizeNames = (string[])CapsuleNames.Clone();
                 g.prizeTier = (int[])CapsuleTier.Clone();
+                g.prizeIcons = new Sprite[CapsuleNames.Length];
+                for (int i = 0; i < CapsuleNames.Length; i++) g.prizeIcons[i] = CapsuleIcon(i, CapsuleNames.Length);
                 var park = new GameObject("Parked Prizes").transform;
                 park.SetParent(body.transform, false);
                 for (int i = 0; i < CapsuleNames.Length; i++)
@@ -544,7 +621,9 @@ namespace RBI.BaaBucks
                 {
                     float x = 30 + (i % 4) * 230, y = 150 + (i / 4) * 290;
                     EDXUIKit.Img(board, "Card " + i, x, y, 215, 275, EDXUIKit.Panel, false, EDXUIKit.PanelMaterial("Card", 0.1f, 0.006f));
-                    g.cardIcons[i] = EDXUIKit.Img(board, "Icon " + i, x + 57, y + 15, 100, 100, Color.HSVToRGB(i / (float)n, 0.45f, 1f), false, EDXUIKit.RingMaterial("Capsule", 0.5f, 1f));
+                    g.cardIcons[i] = EDXUIKit.Img(board, "Icon " + i, x + 57, y + 15, 100, 100, Color.white, false);
+                    g.cardIcons[i].sprite = CapsuleIcon(i, n);
+                    g.cardIcons[i].preserveAspect = true;
                     g.cardNames[i] = EDXUIKit.Txt(board, "Name " + i, x + 8, y + 122, 199, 44, "???", 22, EDXUIKit.Ink, TextAnchor.MiddleCenter);
                     g.cardTags[i] = EDXUIKit.Txt(board, "Tier " + i, x + 8, y + 166, 199, 30, "", 18, EDXUIKit.Dim, TextAnchor.MiddleCenter);
                     Text st; Image si;

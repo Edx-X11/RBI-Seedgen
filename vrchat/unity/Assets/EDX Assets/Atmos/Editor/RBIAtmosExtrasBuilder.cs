@@ -428,7 +428,7 @@ namespace RBI.Atmos
                 t.broker = Object.FindObjectOfType<RBIDataBroker>();
                 t.key = "atmos_ticker";
                 EditorUtility.SetDirty(t);
-                Done(root, "Ticker made: edit its lines ({time}, {weather}, {date}, {players} fill in live). Keepers can post a headline for everyone.");
+                Done(root, "Ticker made: edit its lines ({time}, {weather}, {date}, {players} and {part}, like this evening, fill in live). Keepers can post a headline for everyone.");
             });
         }
 

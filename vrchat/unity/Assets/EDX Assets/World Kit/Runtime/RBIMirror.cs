@@ -54,6 +54,7 @@ namespace RBI.WorldKit
         private void Start()
         {
             Apply(defaultMode, false);
+            DisableInteractive = !clickToChange;
             SendCustomEventDelayedSeconds(nameof(_CheckRange), 1f);
         }
 
@@ -64,7 +65,10 @@ namespace RBI.WorldKit
             if (PlayerData.TryGetInt(player, saveKey, out saved)) Apply(saved, false);
         }
 
-        public override void Interact() { Apply((mode + 1) % 4, true); }
+        [Tooltip("Clicking the mirror itself steps through Off, Low, Medium and High. Off by default: it's easy to click by accident; the Welcome Guide and buttons still change it.")]
+        public bool clickToChange = false;
+
+        public override void Interact() { if (clickToChange) Apply((mode + 1) % 4, true); }
         public void _SetOff() { Apply(Off, true); }
         public void _SetLow() { Apply(Low, true); }
         public void _SetMedium() { Apply(Medium, true); }
