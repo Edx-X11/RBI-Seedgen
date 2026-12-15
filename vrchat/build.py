@@ -151,6 +151,74 @@ def _other_listing_packages(wanted):
     return found
 
 
+# ---- Older versions from GitHub releases --------------------------------------------------------------------------
+# The site only hosts the newest zip of each package, so the listing would otherwise lose every older version the
+# moment a new one is released, and VCC would refuse any project that still pins it ("Packages Missing").
+# Every release keeps its zip as a release file, so each older version is listed with that permanent link.
+
+def _github_json(url):
+    """One GitHub API call. Uses GITHUB_TOKEN when the workflow provides it (a higher rate limit)."""
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
+                                                   "User-Agent": "edx-vpm-listing"})
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        request.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+def _download(url):
+    # No token here: release downloads redirect to a storage host that refuses a second sign-in.
+    request = urllib.request.Request(url, headers={"User-Agent": "edx-vpm-listing"})
+    with urllib.request.urlopen(request, timeout=120) as response:
+        return response.read()
+
+
+def _add_released_versions(packages, repo):
+    """Adds every released version of these packages that isn't listed yet, linked to its GitHub release zip."""
+    repo = os.environ.get("GITHUB_REPOSITORY", repo)
+    names = set(packages)
+    added = 0
+    try:
+        releases, page = [], 1
+        while True:
+            batch = _github_json("https://api.github.com/repos/%s/releases?per_page=100&page=%d" % (repo, page))
+            releases += batch
+            if len(batch) < 100:
+                break
+            page += 1
+    except Exception as e:   # the newest versions are still listed; only the older ones are missing this time
+        print("  note: couldn't read %s's releases (%s); listing the newest versions only" % (repo, e))
+        return 0
+    zip_name = re.compile(r"^(?P<name>[a-z0-9_.-]+)-(?P<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.zip$")
+    for release in releases:
+        if release.get("draft"):
+            continue
+        for asset in release.get("assets", []):
+            m = zip_name.match(asset.get("name", ""))
+            if not m or m.group("name") not in names:
+                continue
+            versions = packages[m.group("name")]["versions"]
+            if m.group("version") in versions:
+                continue
+            try:
+                data = _download(asset["browser_download_url"])
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    manifest = json.loads(z.read("package.json").decode("utf-8-sig"))
+            except Exception as e:
+                print("  note: skipped %s (%s)" % (asset["name"], e))
+                continue
+            if manifest.get("name") != m.group("name") or manifest.get("version") != m.group("version"):
+                print("  note: skipped %s (its package.json says %s %s)" % (asset["name"], manifest.get("name"),
+                                                                            manifest.get("version")))
+                continue
+            versions[m.group("version")] = dict(manifest, url=asset["browser_download_url"],
+                                                zipSHA256=hashlib.sha256(data).hexdigest())
+            added += 1
+    print("  older versions listed from GitHub releases: %d" % added)
+    return added
+
+
 def build_vpm():
     out_dir = os.path.join(DIST, "vpm")
     os.makedirs(out_dir, exist_ok=True)
@@ -174,6 +242,7 @@ def build_vpm():
     for name, entry in _other_listing_packages(deps - set(packages)).items():
         packages[name] = entry
         print("  also listed: " + name + " (from another E_DX listing)")
+    _add_released_versions(packages, "Edx-X11/RBI-Seedgen")
     listing = {"name": TOOL["listingName"], "id": TOOL["listingId"], "author": "Maddie/Matta (E_DX)",
                "url": TOOL["pages"] + "/vpm.json", "packages": packages}
     with open(os.path.join(DIST, "vpm.json"), "w", encoding="utf-8") as f:
