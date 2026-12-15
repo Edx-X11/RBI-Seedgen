@@ -3,6 +3,7 @@
 ## 1.0.3 (2026-12-15)
 
 - Holo pillars: the far side of the pillar, seen through it, is now faint (new Far Side setting), so its mirrored ad no longer doubles up the text.
+- Fixed: the street lamp's haze was brightest at the ground and faded out towards the lamp; it now glows from the lamp down.
 
 ## 1.0.2 (2026-12-15)
 
