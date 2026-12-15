@@ -11,7 +11,7 @@ namespace RBI.WorldKit
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class RBISeat : UdonSharpBehaviour
     {
-        public VRCStation station;
+        public VRC.SDK3.Components.VRCStation station;
         public string sitText = "Sit";
         public GameObject occupiedSign;
         public AudioSource sitSound;
