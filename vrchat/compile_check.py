@@ -63,8 +63,8 @@ def unity_refs():
     rel = info["results"][0] if "results" in info else info
     url = [d["url"] for d in rel["downloads"] if d.get("type") == "TAR_XZ"][0]
     log("Unity %s: streaming the editor archive (about 3 GB) and keeping only its assemblies..." % UNITY)
-    wanted = ("/Editor/Data/Managed/", "/Editor/Data/MonoBleedingEdge/lib/mono/4.7.1-api/", "/Editor/Data/NetStandard/",
-              "/Editor/Data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/")
+    wanted = ("Editor/Data/Managed/", "Editor/Data/MonoBleedingEdge/lib/mono/4.7.1-api/", "Editor/Data/NetStandard/",
+              "Editor/Data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/")
     # curl | xz | tar keeps memory low; tar's wildcards select what we keep.
     cmd = "curl -sSfL '%s' | tar -xJ -C '%s' --wildcards %s" % (url, out, " ".join("'*%s*'" % w for w in wanted))
     subprocess.run(["bash", "-o", "pipefail", "-c", cmd], check=True)
