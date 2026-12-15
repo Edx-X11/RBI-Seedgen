@@ -29,13 +29,23 @@ CACHE = os.path.expanduser(os.environ.get("RBI_UNITY_REF", "~/.cache/rbi-unity-r
 WORK = os.path.join(REPO, "build", "compile-check")
 UA = {"User-Agent": "Mozilla/5.0 (rbi compile check; +https://github.com/Edx-X11)"}
 
-DEFINES = ["UNITY_EDITOR", "UNITY_EDITOR_64", "UNITY_EDITOR_WIN", "UNITY_2022_3_OR_NEWER", "UNITY_2022_3", "UNITY_2022",
-           "UNITY_2017_1_OR_NEWER", "UNITY_2018_1_OR_NEWER", "UNITY_2019_1_OR_NEWER", "UNITY_2020_1_OR_NEWER",
-           "UNITY_2021_1_OR_NEWER", "UNITY_2021_3_OR_NEWER", "UNITY_2022_1_OR_NEWER", "UNITY_2022_2_OR_NEWER",
-           "UNITY_5_3_OR_NEWER", "UNITY_5_4_OR_NEWER", "UNITY_5_5_OR_NEWER", "UNITY_5_6_OR_NEWER",
-           "UNITY_STANDALONE_WIN", "UNITY_STANDALONE", "PLATFORM_STANDALONE_WIN", "PLATFORM_STANDALONE", "UNITY_64",
-           "ENABLE_MONO", "NET_4_6", "NET_STANDARD_2_0", "CSHARP_7_3_OR_NEWER", "CSHARP_7_OR_LATER",
-           "UDONSHARP", "VRC_SDK_VRCSDK3", "VRC_SDK_WORLDS", "UNITY_POST_PROCESSING_STACK_V2"]
+def _version_defines(version):
+    """UNITY_2022_3, UNITY_2019_3_OR_NEWER and the rest, as Unity sets them for this editor version."""
+    year, minor = (int(x) for x in version.split(".")[:2])
+    out = ["UNITY_%d" % year, "UNITY_%d_%d" % (year, minor), "UNITY_%d_%d_%s" % (year, minor, re.match(r"\d+", version.split(".")[2]).group())]
+    out += ["UNITY_5_%d_OR_NEWER" % m for m in range(3, 7)]
+    for y in range(2017, year + 1):
+        for m in range(1, 5):
+            if (y, m) <= (year, minor):
+                out.append("UNITY_%d_%d_OR_NEWER" % (y, m))
+    return out
+
+
+DEFINES = _version_defines(UNITY) + [
+           "UNITY_EDITOR", "UNITY_EDITOR_64", "UNITY_EDITOR_WIN", "UNITY_STANDALONE_WIN", "UNITY_STANDALONE",
+           "PLATFORM_STANDALONE_WIN", "PLATFORM_STANDALONE", "UNITY_64", "ENABLE_MONO", "NET_STANDARD_2_1", "NET_STANDARD",
+           "NETSTANDARD2_1", "NETSTANDARD", "CSHARP_7_3_OR_NEWER", "CSHARP_7_OR_LATER",
+           "UDONSHARP", "VRC_SDK_VRCSDK3", "VRC_SDK_WORLDS"]
 
 
 def log(*a):
@@ -202,7 +212,7 @@ def csproj(name, sources, refs, defines, unsafe, out):
                      % (sx.escape(os.path.splitext(os.path.basename(r))[0]), sx.escape(r)) for r in refs)
     return """<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>%s</AssemblyName>
     <LangVersion>9.0</LangVersion>
     <NoStdLib>true</NoStdLib>
@@ -256,26 +266,38 @@ def main():
     data = glob.glob(os.path.join(unity, "**", "Editor", "Data"), recursive=True)[0]
     sdk_dirs, sdk_versions = vrchat_refs()
     tmp = registry_package("com.unity.textmeshpro", "3.0.6")
+    nunit = registry_package("com.unity.ext.nunit", "2.0.3")
     ugui = os.path.join(data, "Resources", "PackageManager", "BuiltInPackages", "com.unity.ugui")
     log("VRChat SDK %s, Unity %s" % (sdk_versions.get("com.vrchat.worlds"), UNITY))
 
     # The framework (what Unity compiles against for .NET Framework 4.x) and Unity's own assemblies.
-    api = os.path.join(data, "MonoBleedingEdge", "lib", "mono", "4.7.1-api")
-    framework = [os.path.join(api, n) for n in ("mscorlib.dll", "System.dll", "System.Core.dll", "System.Xml.dll",
-                 "System.Xml.Linq.dll", "System.Data.dll", "System.Runtime.Serialization.dll", "System.Numerics.dll",
-                 "System.Drawing.dll", "System.IO.Compression.dll", "System.Net.Http.dll", "Microsoft.CSharp.dll")]
-    framework += glob.glob(os.path.join(api, "Facades", "*.dll"))
-    framework = [f for f in framework if os.path.exists(f)]
+    # .NET Standard 2.1, Unity 2022's default API level: netstandard.dll plus the shims that let assemblies built for
+    # .NET Framework (most precompiled plugins) resolve mscorlib, System and friends.
+    netstd = glob.glob(os.path.join(data, "NetStandard", "ref", "2.1.0", "netstandard.dll"))
+    framework = netstd + sorted(glob.glob(os.path.join(data, "NetStandard", "compat", "2.1.0", "shims", "netfx", "*.dll")))
+    if not netstd:
+        sys.exit("netstandard.dll for .NET Standard 2.1 isn't in the Unity download")
     managed = os.path.join(data, "Managed")
     # The per-module assemblies, as Unity's own project files reference them. UnityEngine.dll and UnityEditor.dll
     # repeat every type the modules have, so referencing them too makes every type ambiguous.
+    # Keep the small copies (type forwarders, which precompiled plugins need to resolve UnityEngine) and leave out the
+    # large ones (full copies of every module type).
     facades = ("UnityEngine.dll", "UnityEditor.dll")
-    engine = sorted(p for p in glob.glob(os.path.join(managed, "UnityEngine", "*.dll")) if os.path.basename(p) not in facades)
-    editor_extra = [p for p in glob.glob(os.path.join(managed, "*.dll")) if is_managed(p) and os.path.basename(p) not in facades]
+    big = lambda p: os.path.basename(p) in facades and os.path.getsize(p) > 2_000_000
+    engine = sorted(p for p in glob.glob(os.path.join(managed, "UnityEngine", "*.dll")) if not big(p))
+    editor_extra = [p for p in glob.glob(os.path.join(managed, "*.dll")) if is_managed(p) and not big(p)
+                    and not (os.path.basename(p) in facades and any(os.path.basename(e) == os.path.basename(p) for e in engine))]
+    for p in glob.glob(os.path.join(managed, "*.dll")) + glob.glob(os.path.join(managed, "UnityEngine", "*.dll")):
+        if os.path.basename(p) in facades:
+            log("  %s: %d KB (%s)" % (os.path.relpath(p, data), os.path.getsize(p) // 1024, "left out" if big(p) else "used"))
 
     upstream_roots = sdk_dirs + [tmp, ugui]
     up_asms, up_guids, _ = collect(upstream_roots, False)
-    plugins = [p for p in plugin_dlls(sdk_dirs) if is_managed(p)]
+    plugins = [p for p in plugin_dlls(sdk_dirs + [nunit]) if is_managed(p)]
+    # VRChat ships editor and player builds of some DLLs (VRCCore-Editor, VRCCore-Standalone): the editor sees only one.
+    stems = {os.path.basename(p) for p in plugins}
+    plugins = [p for p in plugins if not (os.path.basename(p).endswith("-Standalone.dll")
+                                          and os.path.basename(p).replace("-Standalone", "-Editor") in stems)]
 
     ours_roots = [os.path.join(HERE, "unity", "Assets"), os.path.join(HERE, "vpm")] + other_repos()
     our_asms, our_guids, loose = collect(ours_roots, True)
@@ -305,30 +327,60 @@ def main():
     for a in all_asms.values():
         visit(a)
 
-    problems = []
-    for a in order:
-        if a.constraints and not all(c.lstrip("!") in DEFINES if not c.startswith("!") else c[1:] not in DEFINES for c in a.constraints):
-            continue
+    present = {"com.unity.ugui", "com.unity.textmeshpro", "com.vrchat.base", "com.vrchat.worlds", "Unity"}
+
+    def wanted(a):
         if not a.sources or "Test" in a.name or "UNITY_INCLUDE_TESTS" in a.constraints:
-            continue
+            return False
+        return all((c[1:] not in DEFINES) if c.startswith("!") else (c in DEFINES) for c in a.constraints)
+
+    def compile_asm(a):
         refs = framework + engine + editor_extra
         for r in a.refs:
             n = ref_name(r)
             if n in built:
                 refs.append(built[n])
-        # precompiled plugins: named ones, or all auto-referenced ones
+        if not a.ours:
+            # Upstream packages: let them see everything built so far too, so a reference we couldn't resolve by
+            # GUID doesn't turn into hundreds of false errors.
+            refs += [d for n, d in built.items() if not all_asms[n].ours and d not in refs]
         refs += plugins
-        dll, errors, text = build(a.name, a.sources, refs, defines_rt, a.unsafe)
+        defines = defines_rt + [v["define"] for v in a.version_defines if v.get("name") in present and v.get("define")]
+        return build(a.name, a.sources, refs, defines, a.unsafe)
+
+    # Upstream first, retrying the ones that failed until a pass builds nothing new.
+    pending = [a for a in order if not a.ours and wanted(a)]
+    last = {}
+    while pending:
+        still = []
+        for a in pending:
+            dll, errors, text = compile_asm(a)
+            if dll:
+                built[a.name] = dll
+            else:
+                still.append(a)
+                last[a.name] = (errors, text)
+        if len(still) == len(pending):
+            break
+        pending = still
+    for a in pending:
+        errors, text = last[a.name]
+        failed[a.name] = errors
+        log("  note: couldn't build %s (%d errors): %s" % (a.name, len(errors), errors[0].group("msg") if errors else text.strip()[-300:]))
+    log("  built %d of the SDK's and Unity packages' assemblies" % sum(1 for n in built if not all_asms[n].ours))
+
+    problems = []
+    for a in order:
+        if not a.ours or not wanted(a):
+            continue
+        dll, errors, text = compile_asm(a)
         if dll:
             built[a.name] = dll
         else:
             failed[a.name] = errors
-            if a.ours:
-                problems += errors
-                if not errors:
-                    log(text[-3000:])
-            else:
-                log("  note: couldn't build %s (%d errors): %s" % (a.name, len(errors), errors[0].group("msg") if errors else text.strip()[-300:]))
+            problems += errors
+            if not errors:
+                log(text[-3000:])
 
     # Assembly-CSharp and Assembly-CSharp-Editor: every loose script, split by Editor folders.
     auto = [built[n] for n, a in all_asms.items() if n in built and a.auto]
