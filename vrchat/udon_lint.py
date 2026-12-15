@@ -27,6 +27,7 @@ BLOCKED = [
     (r"\.AddListener\s*\(", "AddListener (wire OnClick to SendCustomEvent in the editor)"),
     (r"\bSystem\.(IO|Net|Threading|Reflection)\b", "System.IO/Net/Threading/Reflection"),
     (r"\bgoto\b", "goto"),
+    (r"~\s*[\w(]", "~ (Udon has no bitwise-not for uint or long; write x ^ -1, or x ^ 0xFFFFFFFFu for uint)"),
 ]
 STATIC_FIELD = re.compile(r"^\s*(public|private|internal|protected)?\s*(readonly\s+)?static\s+(readonly\s+)?[\w\[\]<>,\.]+\s+\w+\s*(=|;)")
 UNITY_EVENTS = {"Start", "Update", "LateUpdate", "FixedUpdate", "PostLateUpdate", "Awake", "OnEnable", "OnDisable", "OnDestroy",
@@ -82,8 +83,97 @@ def hiding():
     return out
 
 
+WIDE = r"(?:long|ulong|uint|System\.Int64|System\.UInt64|System\.UInt32)"
+
+
+def _operand(code, i, step):
+    """The operand next to the operator at code[i], going left (step -1) or right (step 1): a name, a literal, a
+    call, an indexer, a cast or a bracketed expression."""
+    n = len(code)
+    j = i + step
+    while 0 <= j < n and code[j] in " \t\n":
+        j += step
+    start = j
+    if step < 0:
+        while j >= 0:
+            if code[j] in ")]":
+                close, open_ = code[j], "(" if code[j] == ")" else "["
+                depth = 0
+                while j >= 0:
+                    if code[j] == close: depth += 1
+                    elif code[j] == open_:
+                        depth -= 1
+                        if depth == 0: break
+                    j -= 1
+                j -= 1
+            elif re.match(r"[\w.]", code[j]):
+                j -= 1
+            else:
+                break
+        return code[j + 1:start + 1]
+    # Going right: an optional cast, then the operand.
+    m = re.match(r"\(\s*" + WIDE + r"\s*\)\s*", code[j:])
+    cast = ""
+    if m:
+        cast = m.group(0); j += m.end()
+    k = j
+    while k < n:
+        if code[k] in "([":
+            close = ")" if code[k] == "(" else "]"
+            depth = 0
+            while k < n:
+                if code[k] in "([": depth += 1
+                elif code[k] in ")]":
+                    depth -= 1
+                    if depth == 0: break
+                k += 1
+            k += 1
+        elif re.match(r"[\w.]", code[k]):
+            k += 1
+        else:
+            break
+    return cast + code[j:k]
+
+
+def wide_remainders():
+    """Udon has % only for int, float and double: not for long, uint or ulong (VRChat's own operator list says so).
+    Flags % (and %=) whose operands look long or uint: wide variables, casts, u/L literals, calls returning them."""
+    files = list(runtime_files())
+    wide_methods = set()
+    sources = {}
+    for path in files:
+        code = strip(open(path, encoding="utf-8").read())
+        sources[path] = code
+        wide_methods.update(re.findall(r"\b" + WIDE + r"\s+(\w+)\s*\(", code))
+    out = []
+    for path, code in sources.items():
+        wide = set(re.findall(r"\b" + WIDE + r"(?:\[\])?\s+(\w+)\s*(?=[=;,)])", code))
+        for m in re.finditer(r"\b" + WIDE + r"\s+([^;()]*);", code):
+            for part in m.group(1).split(","):
+                name = re.match(r"\s*(\w+)", part)
+                if name: wide.add(name.group(1))
+        wide -= wide_methods
+        # A float or double on either side makes C# do the remainder in floating point, which Udon has.
+        floaty = set(re.findall(r"\b(?:float|double)\s+(\w+)\s*(?=[=;,)])", code))
+        for m in re.finditer(r"%", code):
+            i = m.start()
+            sides = [_operand(code, i, -1), _operand(code, i + (1 if code[i + 1:i + 2] == "=" else 0), 1)]
+            if any(set(re.findall(r"[A-Za-z_]\w*", side)) & floaty or re.search(r"\d\.\d*[fFdD]?|\d[fFdD]\b", side) for side in sides):
+                continue
+            for side in sides:
+                tokens = set(re.findall(r"[A-Za-z_]\w*", side))
+                calls = set(re.findall(r"([A-Za-z_]\w*)\s*\(", side))
+                if (re.search(r"\(\s*" + WIDE + r"\s*\)", side) or re.search(r"\b\d+(?:[uU][lL]?|[lL][uU]?)\b", side)
+                        or (tokens & wide and not re.search(r"\(\s*(int|float|double)\s*\)", side)) or calls & wide_methods):
+                    line = code.count("\n", 0, i) + 1
+                    out.append("%s:%d: %% on a long or uint (%s): Udon only has %% for int, float and double; "
+                               "use a - (a / b) * b, or work in int" % (os.path.relpath(path, HERE), line, side.strip()))
+                    break
+    return out
+
+
 def main():
-    problems = []
+    problems = wide_remainders()
     publics = {}
     for path in runtime_files():
         rel = os.path.relpath(path, HERE)
@@ -92,6 +182,9 @@ def main():
         tool = os.path.relpath(path, os.path.join(ASSETS, "EDX Assets")).split(os.sep)[0]
         for n, line in enumerate(code.split("\n"), 1):
             for pattern, what in BLOCKED:
+                # Field initialisers run in the editor as ordinary C#, so ~ is fine there (LayerMask layers = ~0).
+                if pattern.startswith("~") and re.match(r"\s*(public|private|protected|internal)\b[^(]*=", line):
+                    continue
                 if re.search(pattern, line):
                     problems.append("%s:%d: %s" % (rel, n, what))
             if STATIC_FIELD.match(line) and " const " not in line:

@@ -68,7 +68,8 @@ namespace RBI.Core
         {
             if (high < low) return low;
             uint span = (uint)(high - low) + 1;
-            return low + (int)(Seed32(topic, year, month, day) % span);
+            uint s = Seed32(topic, year, month, day);
+            return low + (int)(s - (s / span) * span);   // Udon has no % for uint: a - (a / b) * b is the same
         }
 
         private static byte[] Digest(string topic, int year, int month, int day)
