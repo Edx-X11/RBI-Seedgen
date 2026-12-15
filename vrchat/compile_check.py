@@ -358,7 +358,7 @@ def main():
             data = open(f, "rb").read()
             for m in re.finditer(rb"(?:System(?:Int64|UInt64|UInt32|Int32|Double|Single|Int16|UInt16|Byte|SByte))\.__op_[A-Za-z]+__[A-Za-z0-9_]+", data):
                 names.add(m.group().decode() + "  <" + os.path.basename(f))
-            for m in re.finditer(rb"(?:UnityEngineRenderSettings\.__[a-z]+_fog[A-Za-z]*__[A-Za-z0-9_]*|__Immobilize__[A-Za-z0-9_]*|UnityEngineUIInputField\.__get_isFocused[A-Za-z0-9_]*|__[gs]et_fogMode__[A-Za-z0-9_]*)", data):
+            for m in re.finditer(rb"(?:UnityEngineRenderSettings\.__[a-z]+_fog[A-Za-z]*__[A-Za-z0-9_]*|__Immobilize__[A-Za-z0-9_]*|UnityEngineUIInputField\.__get_isFocused[A-Za-z0-9_]*|__[gs]et_fogMode__[A-Za-z0-9_]*|RenderSettings\.__[gs]et_ambient[A-Za-z]*__[A-Za-z0-9_]*|DynamicGI\.__UpdateEnvironment[A-Za-z0-9_]*)", data):
                 names.add(m.group().decode() + "  <" + os.path.basename(f))
         for n in sorted(names):
             log("EXPOSED " + n)
