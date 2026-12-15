@@ -15,6 +15,7 @@
 - [[RBI Atmos (weather)|Atmos]]
 - [[RBI BaaBucks|BaaBucks]]
 - [[RBI Punked|Punked]]
+- [[RBI Weathered|Weathered]]
 - [[RBI World Kit|World-Kit]]
 - [[RBI World Tools|World-Tools]]
 
