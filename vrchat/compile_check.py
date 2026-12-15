@@ -352,6 +352,17 @@ def main():
     for f in glob.glob(os.path.join(sdk_dirs[0], "**", "EnvConfig.cs"), recursive=True) + \
              glob.glob(os.path.join(sdk_dirs[-1], "**", "EnvConfig.cs"), recursive=True):
         sdk_defines |= set(re.findall(r'defines\.Add\("([A-Z0-9_]+)"\)', open(f, encoding="utf-8", errors="replace").read()))
+    if os.environ.get("RBI_DUMP"):
+        names = set()
+        for f in glob.glob(os.path.join(sdk_dirs[0], "**", "*.dll"), recursive=True) + glob.glob(os.path.join(sdk_dirs[-1], "**", "*.dll"), recursive=True):
+            data = open(f, "rb").read()
+            for m in re.finditer(rb"(?:System(?:Int64|UInt64|UInt32|Int32|Double|Single|Int16|UInt16|Byte|SByte))\.__op_[A-Za-z]+__[A-Za-z0-9_]+", data):
+                names.add(m.group().decode() + "  <" + os.path.basename(f))
+            for m in re.finditer(rb"__op_[A-Za-z]+__System(?:Int64|UInt64|UInt32)_[A-Za-z0-9_]+", data):
+                names.add(m.group().decode() + "  <" + os.path.basename(f))
+        for n in sorted(names):
+            log("EXPOSED " + n)
+        log("EXPOSED count %d" % len(names))
     sdk_defines.discard("VRC_SDK_VRCSDK2")  # only set for the retired SDK2
     if sdk_defines:
         log("SDK defines: %s" % ", ".join(sorted(sdk_defines)))
