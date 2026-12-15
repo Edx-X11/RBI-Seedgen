@@ -147,16 +147,23 @@ def wide_remainders():
         wide_methods.update(re.findall(r"\b" + WIDE + r"\s+(\w+)\s*\(", code))
     out = []
     for path, code in sources.items():
-        wide = set(re.findall(r"\b" + WIDE + r"(?:\[\])?\s+(\w+)\s*(?=[=;,)])", code))
-        for m in re.finditer(r"\b" + WIDE + r"\s+([^;()]*);", code):
-            for part in m.group(1).split(","):
-                name = re.match(r"\s*(\w+)", part)
-                if name: wide.add(name.group(1))
-        wide -= wide_methods
+        def declared(text, kinds):
+            names = set(re.findall(r"\b" + kinds + r"(?:\[\])?\s+(\w+)\s*(?=[=;,)])", text))
+            for m in re.finditer(r"\b" + kinds + r"\s+([^;()]*);", text):
+                for part in m.group(1).split(","):
+                    name = re.match(r"\s*(\w+)", part)
+                    if name: names.add(name.group(1))
+            return names - wide_methods
+        # Fields count everywhere; locals and parameters only inside their own method.
+        fields = declared("\n".join(l for l in code.split("\n") if re.match(r"\s*(\[.*\]\s*)*(public|private|protected|internal)\b[^(]*[=;]", l)), WIDE)
+        starts = [m.start() for m in re.finditer(r"\n\s*(public|private|protected|internal)[^;=\n]*\(", code)]
         # A float or double on either side makes C# do the remainder in floating point, which Udon has.
-        floaty = set(re.findall(r"\b(?:float|double)\s+(\w+)\s*(?=[=;,)])", code))
         for m in re.finditer(r"%", code):
             i = m.start()
+            begin = max([st for st in starts if st < i] or [0])
+            scope = code[begin:i]
+            wide = fields | declared(scope, WIDE)
+            floaty = declared(scope, r"(?:float|double)") | declared("\n".join(l for l in code.split("\n") if re.match(r"\s*(\[.*\]\s*)*(public|private|protected|internal)\b[^(]*[=;]", l)), r"(?:float|double)")
             sides = [_operand(code, i, -1), _operand(code, i + (1 if code[i + 1:i + 2] == "=" else 0), 1)]
             if any(set(re.findall(r"[A-Za-z_]\w*", side)) & floaty or re.search(r"\d\.\d*[fFdD]?|\d[fFdD]\b", side) for side in sides):
                 continue
