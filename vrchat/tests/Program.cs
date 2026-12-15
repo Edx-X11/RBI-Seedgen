@@ -39,6 +39,8 @@ internal static class Program
         Run("Punked: ad timing, lit windows by the hour, neon warm-up", Punked);
         Run("Weathered: age, coverage, time-lapse", Weathered);
         Run("Workshop: grid snapping, turning, overlaps, saves", Workshop);
+        Run("Blocks: faces, tiles, corner shade, terrain, cel bands", Blocks);
+        Run("No-repeat tiling: hexagon cells and weights", Hex);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -594,6 +596,109 @@ internal static class Program
         Check(RBI.BaaBucks.GachaRules.Complete(mask, 12) && RBI.BaaBucks.GachaRules.Count(mask, 12) == 12, "twelve of twelve is complete");
         Check(RBI.BaaBucks.GachaRules.With(0, 31) == 0 && !RBI.BaaBucks.GachaRules.Has(-1, 31), "prize 32 doesn't fit and is ignored");
         Check(RBI.BaaBucks.GachaRules.DuplicateRefund(2, new[] { 1, 2, 9 }, 5) == 5 && RBI.BaaBucks.GachaRules.DuplicateRefund(0, new[] { 1, 2, 4 }, 5) == 1 && RBI.BaaBucks.GachaRules.DuplicateRefund(7, new[] { 1 }, 5) == 0, "refunds by tier, capped at the spin cost");
+    }
+
+    private static void Blocks()
+    {
+        for (int a = 0; a < RBI.Blocks.VoxelRules.Count; a++)
+        {
+            Check(RBI.Blocks.VoxelRules.Name(a).Length > 0, "every block has a name");
+            Check(!RBI.Blocks.VoxelRules.FaceShows(RBI.Blocks.VoxelRules.Air, a), "air has no faces");
+            for (int f = 0; f < 6; f++) { int t = RBI.Blocks.VoxelRules.Tile(a, f); Check(t >= 0 && t < 32, "tile on the 8 x 4 atlas"); }
+            for (int b = 0; b < RBI.Blocks.VoxelRules.Count; b++)
+            {
+                int ka = RBI.Blocks.VoxelRules.Kind(a), kb = RBI.Blocks.VoxelRules.Kind(b);
+                bool shows = RBI.Blocks.VoxelRules.FaceShows(a, b);
+                if (a != 0 && b == 0) Check(shows, "faces next to air always show");
+                if (a != 0 && kb == RBI.Blocks.VoxelRules.Solid) Check(!shows, "a solid neighbour hides the face");
+                if (a != 0 && ka == kb && ka != RBI.Blocks.VoxelRules.Cutout) Check(!shows, "no faces inside glass walls, lakes or solid ground");
+                if (ka == RBI.Blocks.VoxelRules.Solid && kb != RBI.Blocks.VoxelRules.Solid && kb != RBI.Blocks.VoxelRules.None) Check(shows, "solid shows through glass, water and leaves");
+            }
+        }
+        Check(RBI.Blocks.VoxelRules.FaceShows(RBI.Blocks.VoxelRules.Leaves, RBI.Blocks.VoxelRules.Leaves), "leaves show their neighbours through the holes");
+        Check(RBI.Blocks.VoxelRules.Tile(RBI.Blocks.VoxelRules.Grass, 2) != RBI.Blocks.VoxelRules.Tile(RBI.Blocks.VoxelRules.Grass, 0), "grass has a green top and a side");
+        Check(RBI.Blocks.VoxelRules.Glows(RBI.Blocks.VoxelRules.Lamp) && !RBI.Blocks.VoxelRules.Glows(RBI.Blocks.VoxelRules.Stone), "lamps glow");
+        // Corner shade: the classic table.
+        Check(RBI.Blocks.VoxelRules.CornerAO(false, false, false) == 3 && RBI.Blocks.VoxelRules.CornerAO(true, true, false) == 0
+            && RBI.Blocks.VoxelRules.CornerAO(true, false, false) == 2 && RBI.Blocks.VoxelRules.CornerAO(false, false, true) == 2
+            && RBI.Blocks.VoxelRules.CornerAO(true, false, true) == 1, "corner shade values");
+        for (int i = 0; i < 8; i++) { bool s1 = (i & 1) != 0, s2 = (i & 2) != 0, c = (i & 4) != 0; int ao = RBI.Blocks.VoxelRules.CornerAO(s1, s2, c); Check(ao >= 0 && ao <= 3, "corner shade in range"); }
+        // Terrain: deterministic, in range, columns stack the right way.
+        int H = 40, sea = 14;
+        for (int x = -50; x < 50; x += 3) for (int z = -50; z < 50; z += 7)
+        {
+            int h = RBI.Blocks.VoxelRules.Height(x, z, 7, sea, 22, H);
+            Check(h >= 1 && h <= H - 1 && h == RBI.Blocks.VoxelRules.Height(x, z, 7, sea, 22, H), "ground height in range and the same every time");
+            float n = RBI.Blocks.VoxelRules.Noise(x * 1.3f, z * 0.7f, 9f, 3);
+            Check(n >= 0f && n <= 1f, "noise in 0..1");
+            for (int y = 0; y < H; y++)
+            {
+                int b = RBI.Blocks.VoxelRules.Column(y, h, sea, 30);
+                if (y > h) Check(b == (y <= sea ? RBI.Blocks.VoxelRules.Water : RBI.Blocks.VoxelRules.Air), "water up to the sea, air above");
+                if (y < h - 3) Check(b == RBI.Blocks.VoxelRules.Stone, "stone deep down");
+                if (y == h) Check(b != RBI.Blocks.VoxelRules.Air && b != RBI.Blocks.VoxelRules.Water, "a surface block on top");
+            }
+        }
+        int same = 0, diff = 0;
+        for (int x = 0; x < 64; x++) for (int z = 0; z < 64; z++)
+        {
+            if (RBI.Blocks.VoxelRules.Height(x, z, 1, sea, 22, H) == RBI.Blocks.VoxelRules.Height(x, z, 2, sea, 22, H)) same++; else diff++;
+            if (!RBI.Blocks.VoxelRules.TreeAt(x, z, 5, 0.2f)) continue;
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
+                if ((dx != 0 || dz != 0)) Check(!RBI.Blocks.VoxelRules.TreeAt(x + dx, z + dz, 5, 0.2f), "trees never touch");
+        }
+        Check(diff > same, "different seeds make different land");
+        Check(!RBI.Blocks.VoxelRules.TreeAt(3, 3, 5, 0f), "no trees at density 0");
+        // Cel bands: rising, in range, on the steps when hard.
+        for (int bands = 1; bands <= 6; bands++)
+        {
+            float prev = 0f;
+            for (int i = 0; i <= 1000; i++)
+            {
+                float b = RBI.Blocks.VoxelRules.Band(i / 1000f, bands, 0.2f);
+                Check(b >= prev - 1e-5f && b >= 0f && b <= 1f, "bands only rise");
+                prev = b;
+                float hard = RBI.Blocks.VoxelRules.Band(i / 1000f, bands, 0f);
+                float k = hard * bands;
+                Check(Math.Abs(k - Math.Round(k)) < 1e-3, "hard bands land on steps");
+            }
+        }
+        Check(Math.Abs(RBI.Blocks.VoxelRules.Band(0.37f, 0, 0.2f) - 0.37f) < 1e-6f, "0 bands means smooth light");
+    }
+
+    private static void Hex()
+    {
+        var cells = new int[6]; var w = new float[3];
+        var rnd = new Random(12);
+        for (int i = 0; i < 20000; i++)
+        {
+            float u = (float)(rnd.NextDouble() * 40 - 20), v = (float)(rnd.NextDouble() * 40 - 20);
+            RBI.Blocks.HexTiling.Cells(u, v, cells, w);
+            Check(Math.Abs(w[0] + w[1] + w[2] - 1f) < 1e-4f && w[0] >= -1e-5f && w[1] >= -1e-5f && w[2] >= -1e-5f, "weights are a blend");
+            Check(cells[0] != cells[2] || cells[1] != cells[3], "three different cells");
+            // Moving a hair keeps the same three cells with nearly the same weights (no seams), unless crossing an edge
+            var c2 = new int[6]; var w2 = new float[3];
+            RBI.Blocks.HexTiling.Cells(u + 1e-3f, v, c2, w2);
+            float after = 0f;
+            for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++)
+                if (cells[a * 2] == c2[b * 2] && cells[a * 2 + 1] == c2[b * 2 + 1]) after += 1f;
+            Check(after >= 2f, "neighbouring points share their cells");
+            HexWeightsShared(cells, w, c2, w2);
+            RBI.Blocks.HexTiling.Sharpen(w, 6f);
+            Check(Math.Abs(w[0] + w[1] + w[2] - 1f) < 1e-4f, "sharpened weights still sum to 1");
+        }
+    }
+
+    // A cell's weight must change smoothly: if it's in both lists, its weight moved only a little; if it left, it was ~0.
+    private static void HexWeightsShared(int[] c1, float[] w1, int[] c2, float[] w2)
+    {
+        for (int a = 0; a < 3; a++)
+        {
+            bool found = false;
+            for (int b = 0; b < 3; b++)
+                if (c1[a * 2] == c2[b * 2] && c1[a * 2 + 1] == c2[b * 2 + 1]) { found = true; Check(Math.Abs(w1[a] - w2[b]) < 0.01f, "weights change smoothly"); }
+            if (!found) Check(w1[a] < 0.01f, "a cell only drops out when its weight is ~0");
+        }
     }
 
     private static void Weathered()

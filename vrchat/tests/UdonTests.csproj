@@ -29,6 +29,8 @@
     <Compile Include="../unity/Assets/EDX Assets/Punked/Runtime/PunkedRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Weathered/Runtime/WeatheredRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Weathered/Runtime/WorkshopRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Blocks/Runtime/VoxelRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Blocks/Runtime/HexTiling.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedWords.cs" />
   </ItemGroup>
