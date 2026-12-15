@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.2 (2026-12-15)
+
+- Rain is lighter: how many drops fall now follows how hard it's raining (drizzle is sparse, a storm is full) and each drop is fainter. Same for Neon rain and Storm.
+- Snow is real snowflakes: round, slow, swaying side to side, with the nearest ones kept small (new Snowflake size setting).
+- Fixed: fog did nothing in scenes set to Linear fog, which ignores density. Atmos now switches to exponential fog when it drives the fog.
+- Fixed: looks did nothing to the ambient light in scenes lit by their skybox. Atmos now switches those to sky / horizon / ground colours.
+- Fog bank is thinner, and it and Overcast get darker at night instead of glowing white. The Fog weather dims at night too.
+- Neon noir has its own colours (magenta-purple fog, teal light) instead of looking like Rainy night. Cosy lamp is warmer and stronger.
+- The ticker's text box holds you still while you type (needs Udon Core 1.1.3).
+
 ## 1.1.1 (2026-12-15)
 
 - Fixed: the Atmos editor menus no longer fail to compile with "UdonSharpBehaviour could not be found" (missing `using UdonSharp;`).

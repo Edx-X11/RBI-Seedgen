@@ -346,29 +346,123 @@ namespace RBI.WorldKit
 
         // ---------------------------------------------------------------- tip jar + supporters board
 
+        // The jar's shape, turned round the up axis: outside up from the base, over the lip, then the inside back
+        // down to the floor (radius, height in metres).
+        private static readonly Vector2[] JarProfile =
+        {
+            new Vector2(0f, 0f), new Vector2(0.062f, 0f), new Vector2(0.071f, 0.008f), new Vector2(0.072f, 0.02f),
+            new Vector2(0.072f, 0.128f), new Vector2(0.066f, 0.148f), new Vector2(0.05f, 0.16f), new Vector2(0.047f, 0.165f),
+            new Vector2(0.047f, 0.186f), new Vector2(0.052f, 0.19f), new Vector2(0.049f, 0.194f), new Vector2(0.043f, 0.192f),
+            new Vector2(0.043f, 0.166f), new Vector2(0.047f, 0.16f), new Vector2(0.062f, 0.147f), new Vector2(0.068f, 0.128f),
+            new Vector2(0.068f, 0.02f), new Vector2(0.06f, 0.012f), new Vector2(0f, 0.012f),
+        };
+
+        /// A mesh turned from a profile, saved once in the Generated folder so scenes keep it.
+        private static Mesh Lathe(string name, Vector2[] profile, int sides)
+        {
+            Folders();
+            string path = Generated + "/" + name + ".asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null) return existing;
+            int rows = profile.Length, cols = sides + 1;
+            var verts = new Vector3[rows * cols];
+            var uvs = new Vector2[rows * cols];
+            for (int r = 0; r < rows; r++)
+                for (int c = 0; c < cols; c++)
+                {
+                    float a = c * Mathf.PI * 2f / sides;
+                    verts[r * cols + c] = new Vector3(Mathf.Sin(a) * profile[r].x, profile[r].y, Mathf.Cos(a) * profile[r].x);
+                    uvs[r * cols + c] = new Vector2((float)c / sides, (float)r / (rows - 1));
+                }
+            var tris = new List<int>();
+            for (int r = 0; r < rows - 1; r++)
+                for (int c = 0; c < sides; c++)
+                {
+                    int i = r * cols + c;
+                    tris.Add(i); tris.Add(i + cols); tris.Add(i + 1);
+                    tris.Add(i + 1); tris.Add(i + cols); tris.Add(i + cols + 1);
+                }
+            var mesh = new Mesh { name = name, vertices = verts, uv = uvs, triangles = tris.ToArray() };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
+
+        /// Clear glass. With E_DX Studio installed it's the E_DX Glass shader (edge glow, reflections); without it,
+        /// Standard set to Transparent, so the coins still show through and it still catches highlights.
+        private static Material Glass()
+        {
+            Shader edx = Shader.Find("E_DX/Studio/Glass");
+            if (edx != null)
+            {
+                Material g = Mat("RBI Jar EDX Glass", "E_DX/Studio/Glass", Color.white);
+                if (g.shader != edx) g.shader = edx;
+                g.SetColor("_Tint", new Color(0.92f, 0.95f, 1f, 0.18f));
+                EditorUtility.SetDirty(g);
+                return g;
+            }
+            Material m = Mat("RBI Jar Glass", "Standard", new Color(0.82f, 0.92f, 1f, 0.22f));
+            m.color = new Color(0.82f, 0.92f, 1f, 0.22f);
+            m.SetFloat("_Mode", 3f);
+            m.SetFloat("_Glossiness", 0.95f);
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.DisableKeyword("_ALPHATEST_ON");
+            m.DisableKeyword("_ALPHABLEND_ON");
+            m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         [MenuItem(Menu + "Tip Jar", false, 26)]
         public static void TipJar()
         {
             EDXUIKit.WhenReady("the tip jar", new Type[] { typeof(RBITipJar) }, () =>
             {
                 var root = Root("RBI Tip Jar");
-                var jar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                jar.name = "Jar";
+                // A real jar: a turned glass body with a shoulder, neck and lip (open, so you can see in), a brass
+                // collar at the neck and a kraft-paper label with TIPS on it.
+                var jar = new GameObject("Jar");
                 jar.transform.SetParent(root.transform, false);
-                jar.transform.localScale = new Vector3(0.14f, 0.09f, 0.14f);
-                jar.transform.localPosition = new Vector3(0f, 0.09f, 0f);
-                jar.GetComponent<Renderer>().sharedMaterial = Mat("RBI Jar Glass", "Standard", new Color(0.8f, 0.9f, 1f, 0.3f));
+                jar.AddComponent<MeshFilter>().sharedMesh = Lathe("RBI Tip Jar Glass", JarProfile, 40);
+                jar.AddComponent<MeshRenderer>().sharedMaterial = Glass();
+                var hit = jar.AddComponent<CapsuleCollider>();
+                hit.center = new Vector3(0f, 0.095f, 0f); hit.radius = 0.072f; hit.height = 0.19f;
+                var collar = new GameObject("Collar");
+                collar.transform.SetParent(root.transform, false);
+                collar.AddComponent<MeshFilter>().sharedMesh = Lathe("RBI Tip Jar Collar", new[] { new Vector2(0.0475f, 0.163f), new Vector2(0.0485f, 0.166f), new Vector2(0.0485f, 0.182f), new Vector2(0.0475f, 0.185f) }, 40);
+                Material brass = Mat("RBI Brass", "Standard", new Color(0.78f, 0.6f, 0.3f));
+                brass.SetFloat("_Metallic", 0.85f); brass.SetFloat("_Glossiness", 0.6f);
+                collar.AddComponent<MeshRenderer>().sharedMaterial = brass;
+                var band = new GameObject("Label");
+                band.transform.SetParent(root.transform, false);
+                band.AddComponent<MeshFilter>().sharedMesh = Lathe("RBI Tip Jar Label", new[] { new Vector2(0.0712f, 0.05f), new Vector2(0.0712f, 0.1f) }, 40);
+                band.AddComponent<MeshRenderer>().sharedMaterial = Mat("RBI Kraft Paper", "Standard", new Color(0.78f, 0.64f, 0.45f));
+                var word = Tmp(root.transform, "Label Text", new Vector3(0f, 0.075f, -0.0725f), new Vector2(0.12f, 0.05f), 0.32f, TextAlignmentOptions.Center);
+                word.text = "TIPS";
+                word.fontStyle = FontStyles.Bold;
+                word.color = new Color(0.35f, 0.2f, 0.12f);
                 var tip = root.AddUdonSharpComponent<RBITipJar>();
-                var heap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                heap.name = "Coin Heap";
-                Object.DestroyImmediate(heap.GetComponent<Collider>());
+                // The heap grows upwards from the jar's floor: a pivot on the floor, the coins' disc sitting on it.
+                var heap = new GameObject("Coin Heap");
                 heap.transform.SetParent(root.transform, false);
-                heap.transform.localScale = new Vector3(0.12f, 0.01f, 0.12f);
-                heap.transform.localPosition = new Vector3(0f, 0.01f, 0f);
+                heap.transform.localPosition = new Vector3(0f, 0.012f, 0f);
+                var pile = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                pile.name = "Pile";
+                Object.DestroyImmediate(pile.GetComponent<Collider>());
+                pile.transform.SetParent(heap.transform, false);
+                pile.transform.localScale = new Vector3(0.118f, 0.01f, 0.118f);
+                pile.transform.localPosition = new Vector3(0f, 0.01f, 0f);
                 Material gold = Mat("RBI Coin", "Standard", new Color(0.95f, 0.75f, 0.3f));
                 gold.SetFloat("_Metallic", 0.9f);
-                heap.GetComponent<Renderer>().sharedMaterial = gold;
+                pile.GetComponent<Renderer>().sharedMaterial = gold;
                 tip.coinHeap = heap.transform;
+                tip.heapBaseHeight = 0.02f;
+                tip.heapMaxHeight = 0.1f;
+                tip.mouthHeight = 0.2f;
                 tip.coins = new Transform[10];
                 for (int i = 0; i < 10; i++)
                 {
@@ -382,7 +476,7 @@ namespace RBI.WorldKit
                 }
                 var label = new GameObject("Thanks").AddComponent<TextMeshPro>();
                 label.transform.SetParent(root.transform, false);
-                label.transform.localPosition = new Vector3(0f, 0.35f, 0f);
+                label.transform.localPosition = new Vector3(0f, 0.32f, 0f);
                 label.fontSize = 1.2f;
                 label.alignment = TextAlignmentOptions.Center;
                 ((RectTransform)label.transform).sizeDelta = new Vector2(1.2f, 0.3f);
