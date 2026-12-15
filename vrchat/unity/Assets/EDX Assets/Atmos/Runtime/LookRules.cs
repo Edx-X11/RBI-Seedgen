@@ -37,12 +37,29 @@ namespace RBI.Atmos
                 case RainyNight: return Pick(channel, 0.086f, 0.047f, 0.07f, 0.16f, 0.32f, 0.34f, 0.025f, 0.7f, 0.75f, 0.9f, 0.25f, 0.9f);
                 case GoldenHour: return Pick(channel, 0.62f, 0.45f, 0.36f, 0.85f, 0.62f, 0.45f, 0.006f, 1f, 0.72f, 0.45f, 1.1f, 0.8f);
                 case Overcast: return Pick(channel, 0.48f, 0.5f, 0.54f, 0.6f, 0.62f, 0.65f, 0.015f, 0.85f, 0.88f, 0.92f, 0.45f, 0.85f);
-                case NeonNoir: return Pick(channel, 0.2f, 0.07f, 0.18f, 0.12f, 0.3f, 0.32f, 0.02f, 0.88f, 0.25f, 0.56f, 0.3f, 0.9f);
-                case FogBank: return Pick(channel, 0.55f, 0.57f, 0.6f, 0.7f, 0.72f, 0.75f, 0.06f, 0.9f, 0.92f, 0.95f, 0.35f, 0.9f);
-                case CosyLamp: return Pick(channel, 0.36f, 0.25f, 0.16f, 0.24f, 0.16f, 0.12f, 0.008f, 0.95f, 0.77f, 0.42f, 0.6f, 0.75f);
+                case NeonNoir: return Pick(channel, 0.28f, 0.06f, 0.26f, 0.3f, 0.06f, 0.32f, 0.016f, 0.3f, 0.85f, 0.9f, 0.35f, 0.95f);
+                case FogBank: return Pick(channel, 0.55f, 0.57f, 0.6f, 0.62f, 0.64f, 0.68f, 0.02f, 0.9f, 0.92f, 0.95f, 0.35f, 0.9f);
+                case CosyLamp: return Pick(channel, 0.46f, 0.28f, 0.13f, 0.3f, 0.17f, 0.09f, 0.01f, 1f, 0.68f, 0.36f, 0.6f, 0.85f);
                 case Moonlit: return Pick(channel, 0.12f, 0.16f, 0.26f, 0.1f, 0.13f, 0.2f, 0.012f, 0.62f, 0.72f, 0.95f, 0.35f, 0.85f);
             }
             return Pick(channel, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.01f, 1f, 1f, 1f, 1f, 0f);
+        }
+
+        /// Looks that are about the weather rather than the hour (Overcast, Fog bank) still get darker at night: their
+        /// ambient and fog colours are scaled by this, from the daylight amount (0 at night, 1 in full day).
+        public static bool FollowsDay(int look) { return look == Overcast || look == FogBank; }
+
+        public static float Lift(int look, int channel, float daylight)
+        {
+            if (!FollowsDay(look) || channel > FogB) return 1f;
+            return Mathf.Lerp(0.18f, 1f, Mathf.Clamp01(daylight));
+        }
+
+        /// Apply, with a day-following look's colours dimmed for the time of day.
+        public static float ApplyLit(float dayValue, int look, int channel, float t, float daylight)
+        {
+            float s = Mathf.Clamp01(Value(look, Strength) * t);
+            return Mathf.Lerp(dayValue, Value(look, channel) * Lift(look, channel, daylight), s);
         }
 
         private static float Pick(int c, float a0, float a1, float a2, float a3, float a4, float a5, float a6, float a7, float a8, float a9, float a10, float a11)

@@ -110,10 +110,12 @@ namespace RBI.Atmos
             if (lookLabel != null) lookLabel.text = LookRules.Name(look < 0 ? startLook : look);
         }
 
+        private float _daylight = 1f;
+
         private float Mix(float dayValue, int channel)
         {
-            float a = LookRules.Apply(dayValue, _fromLook, channel, 1f);
-            float b = LookRules.Apply(dayValue, _shownLook, channel, 1f);
+            float a = LookRules.ApplyLit(dayValue, _fromLook, channel, 1f, _daylight);
+            float b = LookRules.ApplyLit(dayValue, _shownLook, channel, 1f, _daylight);
             return Mathf.Lerp(a, b, _lookT);
         }
 
@@ -145,6 +147,7 @@ namespace RBI.Atmos
             DaylightRules.Direction(el, az, northOffset, out dx, out dy, out dz);
             Vector3 toSun = new Vector3(dx, dy, dz);
 
+            _daylight = DaylightRules.Daylight(el);
             float sr, sg, sb;
             DaylightRules.SunColour(el, out sr, out sg, out sb);
             Color sunCol = new Color(Mix(sr, LookRules.SunR), Mix(sg, LookRules.SunG), Mix(sb, LookRules.SunB));
@@ -170,12 +173,27 @@ namespace RBI.Atmos
             float ar, ag, ab;
             DaylightRules.Ambient(el, out ar, out ag, out ab);
             Color amb = new Color(Mix(ar, LookRules.AmbR), Mix(ag, LookRules.AmbG), Mix(ab, LookRules.AmbB));
-            if (driveAmbient) RenderSettings.ambientLight = amb;
+            if (driveAmbient)
+            {
+                // A scene lit by its skybox ignores the ambient colour, so the looks would change nothing: switch it
+                // to sky / horizon / ground colours, which also shades the undersides of things.
+                if (RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Skybox)
+                    RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+                RenderSettings.ambientLight = amb;
+                RenderSettings.ambientSkyColor = amb;
+                RenderSettings.ambientEquatorColor = amb * 0.8f;
+                RenderSettings.ambientGroundColor = amb * 0.45f;
+            }
 
             Color fogCol = new Color(Mix(ar * 0.9f, LookRules.FogR), Mix(ag * 0.9f, LookRules.FogG), Mix(ab * 0.95f, LookRules.FogB));
             float fogD = Mix(fogDensity, LookRules.FogDensity);
             if (weather != null) weather._SetBase(sunIntensity * strength, fogCol, fogD);
-            else if (driveFog) { RenderSettings.fog = true; RenderSettings.fogColor = fogCol; RenderSettings.fogDensity = fogD; }
+            else if (driveFog)
+            {
+                RenderSettings.fog = true;
+                if (RenderSettings.fogMode == FogMode.Linear) RenderSettings.fogMode = FogMode.ExponentialSquared;
+                RenderSettings.fogColor = fogCol; RenderSettings.fogDensity = fogD;
+            }
 
             if (driveSkybox && RenderSettings.skybox != null && RenderSettings.skybox.HasProperty("_Exposure"))
                 RenderSettings.skybox.SetFloat("_Exposure", Mathf.Lerp(0.08f, 1.2f, DaylightRules.Daylight(el)) * Mix(1f, LookRules.SunScale));

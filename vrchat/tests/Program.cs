@@ -768,6 +768,10 @@ internal static class Program
         }
         for (int c = 0; c < RBI.Atmos.LookRules.Channels; c++) Check(RBI.Atmos.LookRules.Apply(0.42f, 0, c, 1f) == 0.42f, "Natural leaves the day alone");
         Check(Math.Abs(RBI.Atmos.LookRules.Value(1, 0) - 0x16 / 255f) < 0.01f, "Rainy night's ambient is E_DX Rose Night");
+        Check(RBI.Atmos.LookRules.ApplyLit(0.1f, RBI.Atmos.LookRules.FogBank, RBI.Atmos.LookRules.FogR, 1f, 0f) < 0.25f, "Fog bank's fog is dark at night, not a white wall");
+        Check(Math.Abs(RBI.Atmos.LookRules.ApplyLit(0.1f, RBI.Atmos.LookRules.FogBank, RBI.Atmos.LookRules.FogR, 1f, 1f) - RBI.Atmos.LookRules.Apply(0.1f, RBI.Atmos.LookRules.FogBank, RBI.Atmos.LookRules.FogR, 1f)) < 1e-6f, "by day it's the plain look");
+        Check(RBI.Atmos.LookRules.ApplyLit(0.4f, RBI.Atmos.LookRules.NeonNoir, RBI.Atmos.LookRules.FogDensity, 1f, 0f) == RBI.Atmos.LookRules.Apply(0.4f, RBI.Atmos.LookRules.NeonNoir, RBI.Atmos.LookRules.FogDensity, 1f), "night looks aren't dimmed");
+        Check(Math.Abs(RBI.Atmos.LookRules.Value(RBI.Atmos.LookRules.NeonNoir, 4) - RBI.Atmos.LookRules.Value(RBI.Atmos.LookRules.RainyNight, 4)) > 0.15f, "Neon noir's fog isn't Rainy night's teal");
 
         // Window light: a window 1 m across facing +z at the origin, sun straight in.
         var c0 = new UnityEngine.Vector3(0, 1, 0); var r = new UnityEngine.Vector3(0.5f, 0, 0); var u = new UnityEngine.Vector3(0, 0.5f, 0);

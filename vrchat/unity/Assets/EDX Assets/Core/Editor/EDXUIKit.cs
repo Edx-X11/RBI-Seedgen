@@ -164,7 +164,28 @@ namespace RBI.Core
             field.caretColor = Rose;
             field.selectionColor = new Color(Rose.r, Rose.g, Rose.b, 0.35f);
             if (target != null) UnityEventTools.AddStringPersistentListener(field.onEndEdit, new UnityAction<string>(target.SendCustomEvent), endEditEvent);
+            HoldWhileTyping(field);
             return field;
+        }
+
+        /// Keeps the player still while they type in this box (desktop WASD would otherwise walk them off): an RBI
+        /// Typing Hold on the box, held when it's selected and let go on Enter or when it's deselected.
+        public static void HoldWhileTyping(InputField field)
+        {
+            var hold = field.gameObject.GetComponent<RBI.Core.RBITypingHold>();
+            if (hold == null) hold = field.gameObject.AddUdonSharpComponent<RBI.Core.RBITypingHold>();
+            UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(hold);
+            if (ub == null) return;
+            UnityEventTools.AddStringPersistentListener(field.onEndEdit, new UnityAction<string>(ub.SendCustomEvent), "_Release");
+            var trigger = field.gameObject.GetComponent<EventTrigger>();
+            if (trigger == null) trigger = field.gameObject.AddComponent<EventTrigger>();
+            foreach (var pair in new[] { (EventTriggerType.Select, "_Hold"), (EventTriggerType.PointerClick, "_Hold"), (EventTriggerType.Deselect, "_Release") })
+            {
+                var entry = new EventTrigger.Entry { eventID = pair.Item1 };
+                UnityEventTools.AddStringPersistentListener(entry.callback, new UnityAction<string>(ub.SendCustomEvent), pair.Item2);
+                trigger.triggers.Add(entry);
+            }
+            EditorUtility.SetDirty(field.gameObject);
         }
 
         // ---------------------------------------------------------------- materials (E_DX/Rose UI)

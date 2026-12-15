@@ -45,7 +45,7 @@ namespace RBI.Atmos
         public bool driveFog = true;
         public Color fogColour = new Color(0.55f, 0.58f, 0.62f);
         public Color neonFogColour = new Color(0.12f, 0.2f, 0.26f);
-        public float maxFogDensity = 0.04f;
+        public float maxFogDensity = 0.022f;
 
         [Header("Events")]
         public UdonBehaviour[] listeners;
@@ -220,8 +220,14 @@ namespace RBI.Atmos
             if (driveFog)
             {
                 RenderSettings.fog = _fogWas || fog > 0.01f;
+                // Density only means something in the exponential modes; a scene set to Linear fog would ignore it.
+                if (RenderSettings.fogMode == FogMode.Linear) RenderSettings.fogMode = FogMode.ExponentialSquared;
                 RenderSettings.fogDensity = Mathf.Lerp(_fogBase, maxFogDensity, fog);
                 Color tint = Color.Lerp(fogColour, neonFogColour, amounts[WeatherRules.Neon]);
+                // Fog is lit by the sky: at night a pale fog colour would glow like a white wall, so it dims with the
+                // base fog the time of day gives (bright by day, dark at night).
+                float lit = Mathf.Clamp01(0.12f + 1.6f * Mathf.Max(_fogColourBase.r, Mathf.Max(_fogColourBase.g, _fogColourBase.b)));
+                tint = new Color(tint.r * lit, tint.g * lit, tint.b * lit, 1f);
                 RenderSettings.fogColor = Color.Lerp(_fogColourBase, tint, Mathf.Clamp01(fog * 1.5f)) + Color.white * flash * 0.25f;
             }
         }

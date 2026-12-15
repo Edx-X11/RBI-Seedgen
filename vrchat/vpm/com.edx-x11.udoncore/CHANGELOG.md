@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 (2026-12-15)
+
+- New: RBI Typing Hold. Every text box E_DX builders make holds you still while you type (on desktop, WASD both types and walks), and lets go on Enter, on clicking away, when the box is switched off, or after two minutes.
+
 ## 1.1.2 (2026-12-15)
 
 - Fixed: EDXRandom.Range, EDXDaily.Number and EDXHash used % or ~ on long and uint numbers, which Udon doesn't have. Same results, now Udon-safe.
