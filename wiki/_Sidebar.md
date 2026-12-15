@@ -9,6 +9,7 @@
 **VRChat**
 
 - [[RBI Seed Board|Seed-Board]]
+- [[RBI Hub|RBI-Hub]]
 - [[E_DX Udon Core|Udon-Core]]
 - [[Persistence|Persistence]]
 - [[E_DX Studio|Studio]]

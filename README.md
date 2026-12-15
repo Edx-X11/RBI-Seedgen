@@ -75,7 +75,7 @@ byte[] nbt = Export.write(Export.Format.NBT, List.of(new Export.Entry(seed, "Gla
 
 ## In VRChat
 
-Ten packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the VRChat Creator Companion from `https://seeds.etworks.xyz/vpm.json` (or [click to add](vcc://vpm/addRepo?url=https%3A%2F%2Fseeds.etworks.xyz%2Fvpm.json)), then find them under **EDX Assets** in Unity:
+Ten packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the VRChat Creator Companion from `https://seeds.etworks.xyz/vpm.json` (or [click to add](vcc://vpm/addRepo?url=https%3A%2F%2Fseeds.etworks.xyz%2Fvpm.json)), then open **EDX Assets > RBI Hub** in Unity: one window with a setup checklist for your world, every package's tools as buttons, and the settings of every RBI piece in the scene.
 
 | Package | What it is |
 | --- | --- |
@@ -90,7 +90,7 @@ Ten packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the 
 | **RBI World Kit** | 27 world pieces grown from Maddie's cosy world: doors, Welcome Guide, Night Mode, guestbook, mirrors, tip jar, supporters board, lamps, moods, seats, stage voice, clocks and more. |
 | **RBI World Tools** | Editor only: LOD generator and fixer, room builder, light probe grid, texture canvas. |
 
-Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy, .NET's calendar and this repository's `spec/` files (over 130,000 checks), along with a check for C# that UdonSharp can't compile. A new package version is released on GitHub automatically when it reaches `main`. Read more in the [wiki](https://github.com/Edx-X11/RBI-Seedgen/wiki).
+Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy, .NET's calendar and this repository's `spec/` files (over 300,000 checks), along with a check for C# that UdonSharp can't compile. A new package version is released on GitHub automatically when it reaches `main`. Read more in the [wiki](https://github.com/Edx-X11/RBI-Seedgen/wiki).
 
 ## Project layout
 

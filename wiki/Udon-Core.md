@@ -1,5 +1,7 @@
 # E_DX Udon Core
 
+**New in 1.1:** the [RBI Hub](RBI-Hub), one window for every E_DX package at **EDX Assets > RBI Hub**.
+
 Building blocks for VRChat worlds written in UdonSharp. Every E_DX world tool is built on it, and you can use it in your own scripts. It installs into `Assets/EDX Assets/Core` and needs VRChat Worlds SDK 3.10.4 or newer.
 
 Everything here is worked out inside VRChat: no server, no web requests, no accounts or keys.
