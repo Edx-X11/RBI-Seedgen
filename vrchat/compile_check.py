@@ -352,9 +352,9 @@ def main():
     for f in glob.glob(os.path.join(sdk_dirs[0], "**", "EnvConfig.cs"), recursive=True) + \
              glob.glob(os.path.join(sdk_dirs[-1], "**", "EnvConfig.cs"), recursive=True):
         sdk_defines |= set(re.findall(r'defines\.Add\("([A-Z0-9_]+)"\)', open(f, encoding="utf-8", errors="replace").read()))
+    sdk_defines.discard("VRC_SDK_VRCSDK2")  # only set for the retired SDK2
     if sdk_defines:
         log("SDK defines: %s" % ", ".join(sorted(sdk_defines)))
-    sdk_defines.discard("VRC_SDK_VRCSDK2")  # only set for the retired SDK2
     DEFINES.extend(d for d in sorted(sdk_defines) if d not in DEFINES)
     up_asms, up_guids, _ = collect(upstream_roots, False)
     plugins = [p for p in plugin_dlls(sdk_dirs + [nunit] + deps) if is_managed(p)]
