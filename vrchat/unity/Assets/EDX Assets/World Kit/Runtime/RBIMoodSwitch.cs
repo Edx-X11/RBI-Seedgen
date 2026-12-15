@@ -66,7 +66,12 @@ namespace RBI.WorldKit
             if (label != null) label.text = name;
             InteractionText = "Mood: " + name;
             if (tintFog && fogColours != null && mood < fogColours.Length) RenderSettings.fogColor = fogColours[mood];
-            if (tintAmbient && ambientColours != null && mood < ambientColours.Length) RenderSettings.ambientLight = ambientColours[mood];
+            if (tintAmbient && ambientColours != null && mood < ambientColours.Length)
+            {
+                // A skybox-lit scene ignores the ambient colour: use a plain colour so the mood shows.
+                if (RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Skybox) RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+                RenderSettings.ambientLight = ambientColours[mood];
+            }
         }
     }
 }

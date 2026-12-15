@@ -1,8 +1,8 @@
 {
   "name": "com.edx-x11.punked",
   "displayName": "RBI Punked",
-  "version": "1.0.3",
-  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.punked-1.0.3.zip",
+  "version": "1.0.4",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.punked-1.0.4.zip",
   "unity": "2022.3",
   "description": "A rainy neon city for VRChat worlds by E_DX: windows with whole rooms behind them (interior mapping, lights that go out through the night), holographic advert pillars that stay in sync for everyone, neon signs bent from any words that stutter on like real tubes, a wet street that mirrors the neon, and haze under street lamps with rain falling through it. Works with RBI Atmos weather. All original designs. Find it under EDX Assets > Punked.",
   "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },

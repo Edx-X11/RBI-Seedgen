@@ -85,9 +85,41 @@ def metas_ok():
                 dv = manifest(next(q for q in TOOL["packages"] if q["name"] == dep))["version"]
                 if not rng.startswith(">=") or tuple(map(int, rng[2:].split("."))) > tuple(map(int, dv.split("."))):
                     problems.append("%s needs %s %s but this repo has %s" % (p["name"], dep, rng, dv))
+    problems += shaders_ok()
     for x in problems:
         print("  " + x)
     return not problems
+
+
+# Words HLSL keeps for itself: a variable with one of these names stops the shader compiling, and Unity then draws
+# the material plain white (Peeling Plaster's "unexpected token 'line'").
+HLSL_RESERVED = set("""asm bool break buffer cbuffer centroid class column_major compile const continue discard do double
+else export extern false float for groupshared half if in inline inout int interface line lineadj linear matrix
+namespace nointerpolation noperspective null out packoffset pass point precise register return row_major sample
+sampler shared snorm static string struct switch tbuffer technique texture triangle triangleadj true typedef uint
+uniform unorm unsigned vector void volatile while""".split())
+
+
+def shaders_ok():
+    """Catches the shader mistakes that compile on one machine's eye but not in Unity."""
+    problems = []
+    decl = re.compile(r"\b(?:float|half|fixed|int|uint|bool)[1-4]?(?:x[1-4])?\s+([A-Za-z_]\w*)\s*[=;,)]")
+    for dirpath, name in _walk(ASSETS):
+        if not name.endswith((".shader", ".cginc", ".hlsl")):
+            continue
+        full = os.path.join(dirpath, name)
+        rel = os.path.relpath(full, HERE)
+        text = open(full, encoding="utf-8", errors="replace").read()
+        code = re.sub(r"//[^\n]*", "", text)
+        for m in decl.finditer(code):
+            if m.group(1).lower() in HLSL_RESERVED:
+                problems.append("%s: a variable is called '%s', a word shaders keep for themselves" % (rel, m.group(1)))
+        inp = re.search(r"struct Input\s*\{(.*?)\};", code, re.S)
+        if inp and "#pragma surface" in code:
+            for u in re.findall(r"\buv_(\w+)", inp.group(1)):
+                if re.search(r"float4\s+[^;]*\b_" + re.escape(u) + r"_ST\b", code):
+                    problems.append("%s: declares _%s_ST, which the surface shader already makes for uv_%s" % (rel, u, u))
+    return problems
 
 
 def _zip(src_dir, dst):

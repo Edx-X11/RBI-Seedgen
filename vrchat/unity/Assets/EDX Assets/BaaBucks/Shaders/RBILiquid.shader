@@ -78,8 +78,8 @@ Shader "RBI/BaaBucks/Liquid"
                 float up = abs(axis.y / max(scale, 1e-5));
                 float side = sqrt(saturate(1.0 - up * up));
                 float3 centre = mul(unity_ObjectToWorld, float4(0, (_MinY + _MaxY) * 0.5, 0, 1)).xyz;
-                float half = ((_MaxY - _MinY) * 0.5 * up + _Radius * side) * scale;
-                float level = centre.y + (fill * 2.0 - 1.0) * half;
+                float halfSpan = ((_MaxY - _MinY) * 0.5 * up + _Radius * side) * scale;
+                float level = centre.y + (fill * 2.0 - 1.0) * halfSpan;
                 if (fill <= 0.0001) level = -1e6;   // empty: nothing left
                 o.plane = float3(level, UNITY_ACCESS_INSTANCED_PROP(Props, _WobbleX), UNITY_ACCESS_INSTANCED_PROP(Props, _WobbleZ));
                 UNITY_TRANSFER_FOG(o, o.pos);
