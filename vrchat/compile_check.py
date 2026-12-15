@@ -354,7 +354,14 @@ def main():
         sdk_defines |= set(re.findall(r'defines\.Add\("([A-Z0-9_]+)"\)', open(f, encoding="utf-8", errors="replace").read()))
     if sdk_defines:
         log("SDK defines: %s" % ", ".join(sorted(sdk_defines)))
+    sdk_defines.discard("VRC_SDK_VRCSDK2")  # only set for the retired SDK2
     DEFINES.extend(d for d in sorted(sdk_defines) if d not in DEFINES)
+    up_asms, up_guids, _ = collect(upstream_roots, False)
+    plugins = [p for p in plugin_dlls(sdk_dirs + [nunit] + deps) if is_managed(p)]
+    # VRChat ships editor and player builds of some DLLs (VRCCore-Editor, VRCCore-Standalone): the editor sees only one.
+    stems = {os.path.basename(p) for p in plugins}
+    plugins = [p for p in plugins if not (os.path.basename(p).endswith("-Standalone.dll")
+                                          and os.path.basename(p).replace("-Standalone", "-Editor") in stems)]
 
     ours_roots = [os.path.join(HERE, "unity", "Assets"), os.path.join(HERE, "vpm")] + other_repos()
     our_asms, our_guids, loose = collect(ours_roots, True)
