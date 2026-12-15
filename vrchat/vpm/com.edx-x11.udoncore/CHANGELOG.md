@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-15)
+
+- Fixed: RBI Persistence's base item no longer has its own Start, which made UdonSharp stop with "U# does not yet support hiding base methods" on items that have one (the Ticker, Age Controller and Workshop). Every saved item now joins the broker from its own Start.
+
 ## 1.1.0 (2026-12-15)
 
 - **RBI Hub** (EDX Assets > RBI Hub, or Tools > RBI Hub): one window for every E_DX package. A Start checklist (world descriptor, saving, weather, daylight, light probes, a box-projected reflection probe, lightmap compression, baked lighting, realtime shadows) with a button to fix each; every package's tools as labelled buttons; and every RBI piece in the scene with its settings right there. Opens itself the first time a package is imported.

@@ -12,6 +12,8 @@ namespace RBI.Core
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class RBIPersistentTransform : RBIPersistentItem
     {
+        private void Start() { _JoinBroker(); }
+
         [Tooltip("The object to save; this one if left empty.")]
         public Transform target;
         [Tooltip("Save and restore whether it's switched on, too.")]

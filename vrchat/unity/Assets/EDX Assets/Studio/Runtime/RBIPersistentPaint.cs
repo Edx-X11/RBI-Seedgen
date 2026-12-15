@@ -10,6 +10,8 @@ namespace RBI.Studio
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class RBIPersistentPaint : RBIPersistentItem
     {
+        private void Start() { _JoinBroker(); }
+
         public EDXColorSetter setter;
 
         public override string _Capture()

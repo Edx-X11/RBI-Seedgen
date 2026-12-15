@@ -3,6 +3,7 @@
 // broker. To save something of your own, extend it:
 //   public class MyLamp : RBIPersistentItem
 //   {
+//       private void Start() { _JoinBroker(); }
 //       public override string _Capture() { return on ? "1" : "0"; }
 //       public override void _Restore(string value) { SetOn(value == "1"); }   // sync it the usual way
 //   }
@@ -18,12 +19,10 @@ namespace RBI.Core
         public string key = "";
         public RBIDataBroker broker;
 
-        private void Start()
-        {
-            _JoinBroker();
-        }
+        // No Start here: UdonSharp can't let a subclass replace a base class's Start. Every item calls _JoinBroker()
+        // from its own Start instead.
 
-        /// Tells the broker about this item. Start does it; if your item has its own Start, call this from it.
+        /// Tells the broker about this item. Call it from your item's Start.
         public void _JoinBroker()
         {
             if (broker != null) broker._Register(this);
