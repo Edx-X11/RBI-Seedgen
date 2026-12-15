@@ -322,8 +322,13 @@ def main():
         sys.exit("netstandard.dll for .NET Standard 2.1 isn't in the Unity download")
     # Editor-only assemblies always compile against the full .NET Framework profile the editor runs on.
     jit = os.path.join(data, "MonoBleedingEdge", "lib", "mono", "unityjit-linux")
-    framework_editor = sorted(p for p in glob.glob(os.path.join(jit, "*.dll")) + glob.glob(os.path.join(jit, "Facades", "*.dll"))
-                              if is_managed(p))
+    # Only the ones Unity's own editor project files list: the others (Accessibility, System.Net.Http.Formatting...)
+    # bring names that clash with packages'.
+    core = ("mscorlib", "System", "System.Core", "System.Runtime.Serialization", "System.Xml", "System.Xml.Linq",
+            "System.Numerics", "System.Numerics.Vectors", "System.Net.Http", "System.IO.Compression", "Microsoft.CSharp",
+            "System.Data", "System.Drawing", "System.Transactions", "System.ComponentModel.Composition")
+    framework_editor = [os.path.join(jit, n + ".dll") for n in core if os.path.exists(os.path.join(jit, n + ".dll"))]
+    framework_editor += sorted(p for p in glob.glob(os.path.join(jit, "Facades", "*.dll")) if is_managed(p))
     if not framework_editor:
         sys.exit("the editor's .NET Framework profile isn't in the Unity download")
     managed = os.path.join(data, "Managed")
@@ -342,24 +347,14 @@ def main():
             log("  %s: %d KB (%s)" % (os.path.relpath(p, data), os.path.getsize(p) // 1024, "left out" if big(p) else "used"))
 
     upstream_roots = sdk_dirs + [tmp, ugui] + deps
-    if os.environ.get("RBI_GREP"):
-        for root in sdk_dirs:
-            for f in glob.glob(os.path.join(root, "**", "*.*"), recursive=True):
-                if not f.endswith((".cs", ".asmdef", ".rsp", ".json")):
-                    continue
-                lines = open(f, encoding="utf-8", errors="replace").read().splitlines()
-                for i, l in enumerate(lines):
-                    if os.environ["RBI_GREP"] in l and not l.strip().startswith("#if"):
-                        log("GREP %s:%d: %s" % (os.path.relpath(f, root), i + 1, l.strip()))
-                        for j in range(max(0, i - 40), i):
-                            if lines[j].strip().startswith("#"):
-                                log("GREP    %d: %s" % (j + 1, lines[j].strip()))
-    up_asms, up_guids, _ = collect(upstream_roots, False)
-    plugins = [p for p in plugin_dlls(sdk_dirs + [nunit] + deps) if is_managed(p)]
-    # VRChat ships editor and player builds of some DLLs (VRCCore-Editor, VRCCore-Standalone): the editor sees only one.
-    stems = {os.path.basename(p) for p in plugins}
-    plugins = [p for p in plugins if not (os.path.basename(p).endswith("-Standalone.dll")
-                                          and os.path.basename(p).replace("-Standalone", "-Editor") in stems)]
+    # The project-wide defines the SDK sets in Player Settings when it loads (VRC_ENABLE_PLAYER_PERSISTENCE and the like).
+    sdk_defines = set()
+    for f in glob.glob(os.path.join(sdk_dirs[0], "**", "EnvConfig.cs"), recursive=True) + \
+             glob.glob(os.path.join(sdk_dirs[-1], "**", "EnvConfig.cs"), recursive=True):
+        sdk_defines |= set(re.findall(r'defines\.Add\("([A-Z0-9_]+)"\)', open(f, encoding="utf-8", errors="replace").read()))
+    if sdk_defines:
+        log("SDK defines: %s" % ", ".join(sorted(sdk_defines)))
+    DEFINES.extend(d for d in sorted(sdk_defines) if d not in DEFINES)
 
     ours_roots = [os.path.join(HERE, "unity", "Assets"), os.path.join(HERE, "vpm")] + other_repos()
     our_asms, our_guids, loose = collect(ours_roots, True)
