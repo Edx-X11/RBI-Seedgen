@@ -52,7 +52,8 @@ Shader "RBI/Punked/Haze"
             {
                 float3 v = normalize(_WorldSpaceCameraPos - i.wpos);
                 float side = pow(abs(dot(normalize(i.wn), v)), _Edge * 4.0);     // soft where the surface turns away
-                float along = pow(saturate(1.0 - i.uv.y), _Falloff);             // uv.y 0 at the source
+                // The cone the builder makes has uv.y 1 at its narrow end (the lamp) and 0 at the wide end (the ground).
+                float along = pow(saturate(i.uv.y), _Falloff);
                 float t = _Time.y;
                 float dust = 1.0 + _Dust * (rbiNoise(i.wpos.xz * 4.0 + float2(t * 0.1, i.wpos.y * 3.0 - t * 0.2)) - 0.5);
                 float rain = _UseAtmos * _Udon_RBIRain * step(0.86, rbiHash21(floor(float2(i.uv.x * 60.0, i.wpos.y * 4.0 + t * 9.0))));

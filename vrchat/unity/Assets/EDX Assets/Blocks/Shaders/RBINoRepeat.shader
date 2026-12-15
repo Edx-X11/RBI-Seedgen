@@ -34,7 +34,7 @@ Shader "RBI/Blocks/No-Repeat Surface"
         #pragma multi_compile_instancing
 
         sampler2D _MainTex, _BumpMap;
-        float4 _MainTex_ST, _Color, _WashColour;
+        float4 _Color, _WashColour;   // _MainTex_ST comes with uv_MainTex: the surface shader declares it
         float _BumpScale, _Glossiness, _Metallic, _HexSize, _Rotate, _Contrast, _WorldSpace, _WorldScale, _Wash, _WashSize;
 
         struct Input { float2 uv_MainTex; float3 worldPos; };
