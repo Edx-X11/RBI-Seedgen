@@ -41,6 +41,8 @@ internal static class Program
         Run("Workshop: grid snapping, turning, overlaps, saves", Workshop);
         Run("Blocks: faces, tiles, corner shade, terrain, cel bands", Blocks);
         Run("No-repeat tiling: hexagon cells and weights", Hex);
+        Run("Daylight: the sun, summer time, colours", Daylight);
+        Run("Looks, window light, ticker and toasts", AtmosExtras);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -699,6 +701,114 @@ internal static class Program
                 if (c1[a * 2] == c2[b * 2] && c1[a * 2 + 1] == c2[b * 2 + 1]) { found = true; Check(Math.Abs(w1[a] - w2[b]) < 0.01f, "weights change smoothly"); }
             if (!found) Check(w1[a] < 0.01f, "a cell only drops out when its weight is ~0");
         }
+    }
+
+    private static void Daylight()
+    {
+        float el, az;
+        // Glasgow (55.9 N): midsummer noon about 57.5 degrees up, midwinter noon about 10.7.
+        RBI.Atmos.DaylightRules.Sun(12f, 55.9f, 172, out el, out az);
+        Check(Math.Abs(el - 57.5f) < 1.2f && Math.Abs(az - 180f) < 1f, $"midsummer noon sun over Glasgow ({el:F1}, {az:F0})");
+        RBI.Atmos.DaylightRules.Sun(12f, 55.9f, 355, out el, out az);
+        Check(Math.Abs(el - 10.7f) < 1.2f, $"midwinter noon sun is low ({el:F1})");
+        RBI.Atmos.DaylightRules.Sun(0f, 55.9f, 355, out el, out az);
+        Check(el < -40f, "midnight in winter is dark");
+        RBI.Atmos.DaylightRules.Sun(6f, 55.9f, 80, out el, out az);
+        Check(Math.Abs(el) < 3f && Math.Abs(az - 90f) < 6f, $"equinox sunrise in the east ({el:F1}, {az:F0})");
+        RBI.Atmos.DaylightRules.Sun(18f, 55.9f, 266, out el, out az);
+        Check(Math.Abs(el) < 3f && Math.Abs(az - 270f) < 6f, $"equinox sunset in the west ({el:F1}, {az:F0})");
+        for (int day = 1; day <= 365; day += 11)
+            for (float h = 0; h < 24f; h += 0.5f)
+            {
+                RBI.Atmos.DaylightRules.Sun(h, 55.9f, day, out el, out az);
+                Check(el >= -90f && el <= 90f && az >= 0f && az < 360.001f, "sun angles in range");
+                float x, y, z;
+                RBI.Atmos.DaylightRules.Direction(el, az, 0f, out x, out y, out z);
+                Check(Math.Abs(x * x + y * y + z * z - 1f) < 1e-4f && Math.Abs(y - (float)Math.Sin(el * Math.PI / 180)) < 1e-4f, "sun direction is a unit vector pointing up by the elevation");
+                float dl = RBI.Atmos.DaylightRules.Daylight(el), g = RBI.Atmos.DaylightRules.Golden(el), st = RBI.Atmos.DaylightRules.SunStrength(el), mo = RBI.Atmos.DaylightRules.MoonStrength(el);
+                Check(dl >= 0 && dl <= 1 && g >= 0 && g <= 1 && st >= 0 && st <= 1 && mo >= 0 && mo <= 0.25f, "light amounts in range");
+                float r, gg, b;
+                RBI.Atmos.DaylightRules.SunColour(el, out r, out gg, out b);
+                Check(r >= gg && gg >= b && b > 0, "sunlight is white to warm, never blue");
+                RBI.Atmos.DaylightRules.Ambient(el, out r, out gg, out b);
+                Check(r >= 0 && gg >= 0 && b >= 0 && r <= 1 && gg <= 1 && b <= 1, "ambient in range");
+            }
+        Check(RBI.Atmos.DaylightRules.Daylight(-20f) == 0f && RBI.Atmos.DaylightRules.Daylight(30f) == 1f && RBI.Atmos.DaylightRules.SunStrength(-10f) == 0f, "night is night, day is day");
+        float prev = -1;
+        for (int e = -30; e <= 90; e++) { float d = RBI.Atmos.DaylightRules.Daylight(e); Check(d >= prev, "daylight only grows as the sun rises"); prev = d; }
+        // Cycle and fixed modes.
+        Check(Math.Abs(RBI.Atmos.DaylightRules.Hour(1, 0, 0, 48f, 0, 0) - 0f) < 1e-4f && Math.Abs(RBI.Atmos.DaylightRules.Hour(1, 0, 24 * 60000, 48f, 0, 0) - 12f) < 1e-3f, "a 48-minute day is half done after 24 minutes");
+        Check(Math.Abs(RBI.Atmos.DaylightRules.Hour(1, 0, -24 * 60000, 48f, 0, 0) - 12f) < 1e-3f, "negative server time wraps");
+        Check(RBI.Atmos.DaylightRules.Hour(2, 3f, 999, 48f, 21f, 0f) == 21f && Math.Abs(RBI.Atmos.DaylightRules.Hour(2, 0, 0, 48f, 21f, 5f) - 2f) < 1e-4f, "fixed hour, and the offset wraps past midnight");
+        Check(RBI.Atmos.DaylightRules.Hour(0, 13.5f, 0, 48f, 0, 0) == 13.5f, "real time is the player's clock");
+        // Summer time against known dates.
+        Check(RBI.Atmos.DaylightRules.Weekday(2026, 12, 15) == 2 && RBI.Atmos.DaylightRules.Weekday(2000, 1, 1) == 6, "weekdays");
+        Check(RBI.Atmos.DaylightRules.LastSunday(2026, 3) == 29 && RBI.Atmos.DaylightRules.LastSunday(2026, 10) == 25, "UK clocks change on 29 March and 25 October 2026");
+        Check(RBI.Atmos.DaylightRules.NthSunday(2026, 3, 2) == 8 && RBI.Atmos.DaylightRules.NthSunday(2026, 11, 1) == 1, "US clocks change on 8 March and 1 November 2026");
+        Check(!RBI.Atmos.DaylightRules.SummerTime(1, 2026, 3, 29, 0.99f, 0) && RBI.Atmos.DaylightRules.SummerTime(1, 2026, 3, 29, 1f, 0), "UK summer time starts at 01:00 UTC");
+        Check(RBI.Atmos.DaylightRules.SummerTime(1, 2026, 10, 25, 0.99f, 0) && !RBI.Atmos.DaylightRules.SummerTime(1, 2026, 10, 25, 1f, 0), "and ends at 01:00 UTC");
+        Check(RBI.Atmos.DaylightRules.SummerTime(1, 2026, 7, 1, 12, 0) && !RBI.Atmos.DaylightRules.SummerTime(1, 2026, 12, 15, 12, 0) && !RBI.Atmos.DaylightRules.SummerTime(0, 2026, 7, 1, 12, 0), "summer, winter, and zones without it");
+        Check(!RBI.Atmos.DaylightRules.SummerTime(2, 2026, 3, 8, 6.99f, -5) && RBI.Atmos.DaylightRules.SummerTime(2, 2026, 3, 8, 7f, -5), "US Eastern starts at 02:00 local (07:00 UTC)");
+        Check(RBI.Atmos.DaylightRules.SummerTime(2, 2026, 11, 1, 5.99f, -5) && !RBI.Atmos.DaylightRules.SummerTime(2, 2026, 11, 1, 6f, -5), "and ends at 02:00 summer time (06:00 UTC)");
+        Check(Math.Abs(RBI.Atmos.DaylightRules.ZoneHour(2026, 7, 1, 23.5f, 0f, 1) - 0.5f) < 1e-4f, "UK local time wraps past midnight in summer");
+        Check(Math.Abs(RBI.Atmos.DaylightRules.ZoneHour(2026, 12, 15, 2f, -5f, 2) - 21f) < 1e-4f, "US Eastern winter time");
+    }
+
+    private static void AtmosExtras()
+    {
+        for (int l = 0; l < RBI.Atmos.LookRules.Count; l++)
+        {
+            Check(RBI.Atmos.LookRules.Name(l).Length > 0, "every look has a name");
+            for (int c = 0; c < RBI.Atmos.LookRules.Channels; c++)
+            {
+                float v = RBI.Atmos.LookRules.Value(l, c);
+                Check(v >= 0f && v <= 1.5f, "look values in range");
+                Check(Math.Abs(RBI.Atmos.LookRules.Apply(0.42f, l, c, 0f) - 0.42f) < 1e-6f, "a look at 0 changes nothing");
+            }
+        }
+        for (int c = 0; c < RBI.Atmos.LookRules.Channels; c++) Check(RBI.Atmos.LookRules.Apply(0.42f, 0, c, 1f) == 0.42f, "Natural leaves the day alone");
+        Check(Math.Abs(RBI.Atmos.LookRules.Value(1, 0) - 0x16 / 255f) < 0.01f, "Rainy night's ambient is E_DX Rose Night");
+
+        // Window light: a window 1 m across facing +z at the origin, sun straight in.
+        var c0 = new UnityEngine.Vector3(0, 1, 0); var r = new UnityEngine.Vector3(0.5f, 0, 0); var u = new UnityEngine.Vector3(0, 0.5f, 0);
+        var sun = new UnityEngine.Vector3(0, 0.5f, 0.8660254f);
+        float hu, hv;
+        Check(RBI.Atmos.WindowLightRules.Hit(new UnityEngine.Vector3(0, 0, -1.7320508f), sun, c0, r, u, out hu, out hv) && Math.Abs(hu) < 1e-4f && Math.Abs(hv) < 1e-4f, "the floor patch lines up with the middle of the window");
+        Check(!RBI.Atmos.WindowLightRules.Hit(new UnityEngine.Vector3(0, 0, 1f), sun, c0, r, u, out hu, out hv), "points the far side of the window get none");
+        Check(!RBI.Atmos.WindowLightRules.Hit(new UnityEngine.Vector3(0, 0, -1f), new UnityEngine.Vector3(1, 0, 0), c0, r, u, out hu, out hv), "light parallel to the window passes by");
+        var rnd = new Random(5);
+        for (int i = 0; i < 4000; i++)
+        {
+            float fu = (float)(rnd.NextDouble() * 2.4 - 1.2), fv = (float)(rnd.NextDouble() * 2.4 - 1.2);
+            float t = RBI.Atmos.WindowLightRules.Through(fu, fv, 2, 2, 0.06f, 0.02f);
+            Check(t >= 0f && t <= 1f, "light amount in range");
+            if (Math.Abs(fu) > 1f || Math.Abs(fv) > 1f) Check(t == 0f, "nothing outside the frame");
+            if (Math.Abs(fu) < 0.005f && Math.Abs(fv) < 0.5f) Check(t < 0.5f, "the middle bar casts a shadow");
+        }
+        Check(RBI.Atmos.WindowLightRules.Through(0.5f, 0.5f, 2, 2, 0.06f, 0.02f) > 0.99f, "the middle of a pane is fully lit");
+
+        // Ticker and toasts.
+        Check(RBI.Atmos.FeedRules.Fill("{time} · {weather} · {players} · {date}", "Rain", 7, 5, 12, "Tue 15 Dec") == "07:05 · Rain · 12 · Tue 15 Dec", "ticker fills in its parts");
+        Check(RBI.Atmos.FeedRules.Fill(null, "", 0, 0, 0, "") == "", "an empty line stays empty");
+        Check(RBI.Atmos.FeedRules.Date(2, 15, 12) == "Tue 15 Dec" && RBI.Atmos.FeedRules.Date(0, 1, 1) == "Sun 1 Jan" && RBI.Atmos.FeedRules.Date(-1, 3, 99) == "Sat 3 Dec", "short dates, kept in range");
+        Check(RBI.Atmos.FeedRules.Join(new[] { "", "a", null, "b" }, 4, " | ") == "a | b", "empty lines are skipped");
+        float prevX = 1e9f;
+        for (int k = 0; k < 100; k++)
+        {
+            float x = RBI.Atmos.FeedRules.Scroll(k * 0.1f, 80f, 1000f, 600f);
+            Check(x <= 1000f && x > -600f, "the strip is always on its way across");
+            Check(x < prevX || x > 900f, "it moves left, then starts again on the right");
+            prevX = x;
+        }
+        var q = new string[3]; int head = 0, count = 0;
+        foreach (var m in new[] { "a", "b", "c", "d" })
+        {
+            bool full = count == q.Length;
+            count = RBI.Atmos.FeedRules.Push(q, head, count, m);
+            if (full) head = RBI.Atmos.FeedRules.Next(head, q.Length);
+        }
+        Check(count == 3 && q[head] == "b" && q[(head + 1) % 3] == "c" && q[(head + 2) % 3] == "d", "a full queue drops the oldest and keeps the order");
+        Check(RBI.Atmos.FeedRules.Fade(0.15f, 0.3f, 3f, 0.6f) == 0.5f && RBI.Atmos.FeedRules.Fade(2f, 0.3f, 3f, 0.6f) == 1f && RBI.Atmos.FeedRules.Fade(4f, 0.3f, 3f, 0.6f) == 0f && RBI.Atmos.FeedRules.Fade(-1f, 0.3f, 3f, 0.6f) == 0f, "toasts fade in, hold and fade out");
     }
 
     private static void Weathered()

@@ -10,6 +10,12 @@ namespace UnityEngine
         public static float Max(float a, float b) => a > b ? a : b;
         public static float Min(float a, float b) => a < b ? a : b;
         public static int RoundToInt(float f) => (int)System.Math.Round(f, System.MidpointRounding.ToEven);
+        public const float Deg2Rad = (float)(System.Math.PI / 180.0), Rad2Deg = (float)(180.0 / System.Math.PI);
+        public static float Sin(float f) => (float)System.Math.Sin(f);
+        public static float Cos(float f) => (float)System.Math.Cos(f);
+        public static float Asin(float f) => (float)System.Math.Asin(f);
+        public static float Atan2(float y, float x) => (float)System.Math.Atan2(y, x);
+        public static int Clamp(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
         public static float Pow(float f, float p) => (float)System.Math.Pow(f, p);
         public static float Floor(float f) => (float)System.Math.Floor(f);
         public static float Clamp(float v, float lo, float hi) => v < lo ? lo : (v > hi ? hi : v);
