@@ -90,7 +90,7 @@ Ten packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the 
 | **RBI World Kit** | 27 world pieces grown from Maddie's cosy world: doors, Welcome Guide, Night Mode, guestbook, mirrors, tip jar, supporters board, lamps, moods, seats, stage voice, clocks and more. |
 | **RBI World Tools** | Editor only: LOD generator and fixer, room builder, light probe grid, texture canvas. |
 
-Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy, .NET's calendar and this repository's `spec/` files (over 300,000 checks), along with a check for C# that UdonSharp can't compile. A new package version is released on GitHub automatically when it reaches `main`. Read more in the [wiki](https://github.com/Edx-X11/RBI-Seedgen/wiki).
+Every push compiles the C# with .NET and checks it against Python's `hashlib` and `uuid`, Perlin's reference noise, numpy, .NET's calendar and this repository's `spec/` files (over 300,000 checks), along with a check for C# that UdonSharp can't compile. Every package is also compiled the way Unity compiles it, against the real Unity 2022.3.22f1 assemblies, the latest VRChat SDK (with UdonSharp) and the Unity packages the SDK uses, so a missing `using` or a wrong signature fails on GitHub before it reaches anyone's project. A new package version is released on GitHub automatically when it reaches `main`. Read more in the [wiki](https://github.com/Edx-X11/RBI-Seedgen/wiki).
 
 ## Project layout
 
