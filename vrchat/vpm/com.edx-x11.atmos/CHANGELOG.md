@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-15)
+
+- Fixed: the Atmos editor menus no longer fail to compile with "UdonSharpBehaviour could not be found" (missing `using UdonSharp;`).
+
 ## 1.1.0 (2026-12-15)
 
 - **RBI Daylight**: the sun and moon follow the real sky for your latitude (Glasgow by default). Time can be a day cycle on server time, each player's clock, a fixed hour, or real time shared by everyone in one time zone with UK/EU or US summer time.
