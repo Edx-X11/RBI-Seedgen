@@ -1,8 +1,8 @@
 {
   "name": "com.edx-x11.worldkit",
   "displayName": "RBI World Kit",
-  "version": "1.0.1",
-  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.worldkit-1.0.1.zip",
+  "version": "1.0.2",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.worldkit-1.0.2.zip",
   "unity": "2022.3",
   "description": "The building blocks of a cosy VRChat world by E_DX, grown from Maddie's own world: teleport doors with a fade, a Welcome Guide with pages and Night Mode, a guestbook and instance log, mirrors that switch off when you leave, a tip jar and a live supporters board for VRChat's creator economy, pickup reset and a void catcher, synced lamps, moods and curtains, personal toggles that remember your choice, seats, a stage that carries your voice, an ambience mixer, clocks and a fish tank. Find it under EDX Assets > World Kit.",
   "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
