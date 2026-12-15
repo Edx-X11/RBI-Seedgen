@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 (2026-12-15)
+
+- Wet Street asks for shader model 3.5: its lighting needs more per-pixel data than 3.0 allows, which can turn it white on some setups.
+
 ## 1.0.3 (2026-12-15)
 
 - Holo pillars: the far side of the pillar, seen through it, is now faint (new Far Side setting), so its mirrored ad no longer doubles up the text.

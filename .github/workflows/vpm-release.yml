@@ -53,3 +53,11 @@ jobs:
                               "--notes", notes, "--target", os.environ["GITHUB_SHA"]], check=True)
               print(f"{tag}: released")
           PY
+      - name: Refresh the combined listing (vpm.etworks.xyz)
+        # Needs a repository secret VPM_DISPATCH: a fine-grained token with "Actions: read and write" on Edx-X11/vpm
+        # only. Without it this step is skipped and the listing catches up on its own schedule.
+        env:
+          GH_TOKEN: ${{ secrets.VPM_DISPATCH }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "No VPM_DISPATCH secret: the combined listing refreshes on its schedule"; exit 0; fi
+          gh workflow run pages.yml --repo Edx-X11/vpm --ref main && echo "asked vpm.etworks.xyz to rebuild"

@@ -91,9 +91,9 @@ Shader "RBI/Weathered/Peeling Plaster"
             // Damp tide marks: bands with a darker line at the top of each.
             float dampTop = _Damp * rbiw_coverage(age, 0.1, 0.8);
             float tide = 1.0 - smoothstep(dampTop - 0.1, dampTop, h + (rbiw_fbm(p * 0.7) - 0.5) * 0.15);
-            float line = smoothstep(0.03, 0.0, abs(h - dampTop + (rbiw_fbm(p * 0.7) - 0.5) * 0.15));
+            float tideLine = smoothstep(0.03, 0.0, abs(h - dampTop + (rbiw_fbm(p * 0.7) - 0.5) * 0.15));
             plaster = lerp(plaster, plaster * _DampColour.rgb * 1.2, tide * 0.6);
-            plaster *= 1.0 - line * 0.25 * _Damp;
+            plaster *= 1.0 - tideLine * 0.25 * _Damp;
 
             float mortar;
             float3 under = _UseUnderTex > 0.5 ? tex2D(_UnderTex, IN.uv_UnderTex).rgb : bricks(wall, mortar);

@@ -26,7 +26,7 @@ Shader "RBI/Punked/Wet Street"
         Tags { "RenderType"="Opaque" }
         CGPROGRAM
         #pragma surface surf Standard fullforwardshadows
-        #pragma target 3.0
+        #pragma target 3.5   // the Standard lighting plus this Input needs more than 3.0's 10 interpolators
         #include "RBIPunked.cginc"
 
         sampler2D _MainTex, _BumpMap, _Lines;

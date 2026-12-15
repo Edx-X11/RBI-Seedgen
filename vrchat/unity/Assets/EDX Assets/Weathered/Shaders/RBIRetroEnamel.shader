@@ -27,7 +27,7 @@ Shader "RBI/Weathered/Retro Enamel"
         Tags { "RenderType"="Opaque" }
         CGPROGRAM
         #pragma surface surf Standard fullforwardshadows vertex:vert
-        #pragma target 3.0
+        #pragma target 3.5   // the Standard lighting plus this Input needs more than 3.0's 10 interpolators
         #pragma multi_compile_instancing
         #include "RBIWeathered.cginc"
 
