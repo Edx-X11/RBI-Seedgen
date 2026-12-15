@@ -342,6 +342,16 @@ def main():
             log("  %s: %d KB (%s)" % (os.path.relpath(p, data), os.path.getsize(p) // 1024, "left out" if big(p) else "used"))
 
     upstream_roots = sdk_dirs + [tmp, ugui] + deps
+    if os.environ.get("RBI_GREP"):
+        for root in sdk_dirs:
+            for f in glob.glob(os.path.join(root, "**", "*.cs"), recursive=True):
+                lines = open(f, encoding="utf-8", errors="replace").read().splitlines()
+                for i, l in enumerate(lines):
+                    if os.environ["RBI_GREP"] in l and ("virtual" in l or "override" in l or "abstract" in l):
+                        log("GREP %s:%d: %s" % (os.path.relpath(f, root), i + 1, l.strip()))
+                        for j in range(max(0, i - 40), i):
+                            if lines[j].strip().startswith("#"):
+                                log("GREP    %d: %s" % (j + 1, lines[j].strip()))
     up_asms, up_guids, _ = collect(upstream_roots, False)
     plugins = [p for p in plugin_dlls(sdk_dirs + [nunit] + deps) if is_managed(p)]
     # VRChat ships editor and player builds of some DLLs (VRCCore-Editor, VRCCore-Standalone): the editor sees only one.

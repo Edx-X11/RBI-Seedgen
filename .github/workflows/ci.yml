@@ -83,4 +83,4 @@ jobs:
           path: ~/.cache/rbi-unity-ref
           key: unity-ref-${{ hashFiles('vrchat/tool.json') }}-v2
       - name: Compile against Unity and the VRChat SDK
-        run: python3 vrchat/compile_check.py
+        run: RBI_GREP=OnPlayerDataUpdated python3 vrchat/compile_check.py
