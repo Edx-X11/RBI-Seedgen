@@ -344,10 +344,12 @@ def main():
     upstream_roots = sdk_dirs + [tmp, ugui] + deps
     if os.environ.get("RBI_GREP"):
         for root in sdk_dirs:
-            for f in glob.glob(os.path.join(root, "**", "*.cs"), recursive=True):
+            for f in glob.glob(os.path.join(root, "**", "*.*"), recursive=True):
+                if not f.endswith((".cs", ".asmdef", ".rsp", ".json")):
+                    continue
                 lines = open(f, encoding="utf-8", errors="replace").read().splitlines()
                 for i, l in enumerate(lines):
-                    if os.environ["RBI_GREP"] in l and ("virtual" in l or "override" in l or "abstract" in l):
+                    if os.environ["RBI_GREP"] in l and not l.strip().startswith("#if"):
                         log("GREP %s:%d: %s" % (os.path.relpath(f, root), i + 1, l.strip()))
                         for j in range(max(0, i - 40), i):
                             if lines[j].strip().startswith("#"):
