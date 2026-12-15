@@ -263,7 +263,7 @@ namespace RBI.BaaBucks
 
         private void Park(int i)
         {
-            outMask &= ~(1 << i);
+            outMask &= -1 ^ (1 << i);   // -1 ^ x is ~x (Udon has no ~)
             GameObject p = prizes[i];
             if (p == null) return;
             if (p.activeSelf)

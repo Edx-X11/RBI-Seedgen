@@ -35,7 +35,8 @@ namespace RBI.Core
         {
             if (max <= min) return min;
             long span = (long)max - min;
-            long r = ShiftRight(Next(ref state), 1) % span;   // 63 bits mod the span: the bias is far too small to matter
+            long x = ShiftRight(Next(ref state), 1);
+            long r = x - (x / span) * span;   // 63 bits mod the span (Udon has no % for long); the bias is far too small to matter
             return (int)(min + r);
         }
 
@@ -92,7 +93,7 @@ namespace RBI.Core
         {
             if (n <= 0) return x;
             if (n >= 64) return 0;
-            return (x >> n) & ~(-1L << (64 - n));
+            return (x >> n) & (-1L ^ (-1L << (64 - n)));   // -1 ^ m is ~m (Udon has no ~ for long)
         }
     }
 }

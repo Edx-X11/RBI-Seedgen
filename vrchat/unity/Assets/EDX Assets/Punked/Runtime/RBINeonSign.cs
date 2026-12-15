@@ -81,7 +81,7 @@ namespace RBI.Punked
             long ms = Networking.GetServerTimeInMilliseconds() - _since;
             int lit = spellOut ? Mathf.FloorToInt(ms / (spellSeconds * 1000f)) : -1;
             bool done = PunkedRules.WarmUp(ms, 3) >= 1f && ms >= 1200 && (!spellOut || lit >= tubes.Length + 4);
-            Show(done ? 1f : PunkedRules.WarmUp(spellOut ? ms % 1200 : ms, 3), lit);
+            Show(done ? 1f : PunkedRules.WarmUp(spellOut ? ms - (ms / 1200) * 1200 : ms, 3), lit);
             if (done) { _warming = false; Show(1f, -1); return; }
             SendCustomEventDelayedFrames(nameof(_Warm), 2);
         }

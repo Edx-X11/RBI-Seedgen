@@ -12,7 +12,7 @@ namespace RBI.Punked
             long per = (long)(secondsPerAd * 1000f);
             if (per < 500) per = 500;
             long slot = serverMs / per + offset;
-            int f = (int)(slot % frames);
+            int f = (int)(slot - (slot / frames) * frames);   // Udon has no % for long: a - (a / b) * b is the same
             return f < 0 ? f + frames : f;
         }
 
@@ -21,7 +21,7 @@ namespace RBI.Punked
         {
             long per = (long)(secondsPerAd * 1000f);
             if (per < 500) per = 500;
-            long r = serverMs % per;
+            long r = serverMs - (serverMs / per) * per;
             return r < 0 ? r + per : r;
         }
 
@@ -46,7 +46,7 @@ namespace RBI.Punked
             uint h = (uint)(slot * 2654435761u) ^ (uint)(seed * 40503);
             h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
             float chance = 0.25f + 0.6f * ms / 1200f;   // more often on as it warms
-            return (h % 1000) / 1000f < chance ? 1f : 0f;
+            return (h - (h / 1000u) * 1000u) / 1000f < chance ? 1f : 0f;
         }
 
         private static float Lerp(float a, float b, float t)

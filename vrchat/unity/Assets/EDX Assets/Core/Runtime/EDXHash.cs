@@ -59,7 +59,7 @@ namespace RBI.Core
                 for (int i = 0; i < 64; i++)
                 {
                     uint S1 = ((e >> 6) | (e << 26)) ^ ((e >> 11) | (e << 21)) ^ ((e >> 25) | (e << 7));
-                    uint ch = (e & f) ^ (~e & g);
+                    uint ch = (e & f) ^ ((e ^ 0xFFFFFFFFu) & g);   // e ^ all-ones is ~e (Udon has no ~ for uint)
                     uint t1 = h + S1 + ch + k[i] + w[i];
                     uint S0 = ((a >> 2) | (a << 30)) ^ ((a >> 13) | (a << 19)) ^ ((a >> 22) | (a << 10));
                     uint maj = (a & b) ^ (a & c) ^ (b & c);

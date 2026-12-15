@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (2026-12-15)
+
+- Fixed: EDXRandom.Range, EDXDaily.Number and EDXHash used % or ~ on long and uint numbers, which Udon doesn't have. Same results, now Udon-safe.
+
 ## 1.1.1 (2026-12-15)
 
 - Fixed: RBI Persistence's base item no longer has its own Start, which made UdonSharp stop with "U# does not yet support hiding base methods" on items that have one (the Ticker, Age Controller and Workshop). Every saved item now joins the broker from its own Start.
