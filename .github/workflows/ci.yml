@@ -8,6 +8,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Lets the VCC listing read this repo's releases without hitting the anonymous rate limit.
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
