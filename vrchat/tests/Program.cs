@@ -631,7 +631,6 @@ internal static class Program
             Check(h >= 1 && h <= H - 1 && h == RBI.Blocks.VoxelRules.Height(x, z, 7, sea, 22, H), "ground height in range and the same every time");
             float n = RBI.Blocks.VoxelRules.Noise(x * 1.3f, z * 0.7f, 9f, 3);
             Check(n >= 0f && n <= 1f, "noise in 0..1");
-            int prevKind = 0;
             for (int y = 0; y < H; y++)
             {
                 int b = RBI.Blocks.VoxelRules.Column(y, h, sea, 30);
@@ -680,9 +679,9 @@ internal static class Program
             // Moving a hair keeps the same three cells with nearly the same weights (no seams), unless crossing an edge
             var c2 = new int[6]; var w2 = new float[3];
             RBI.Blocks.HexTiling.Cells(u + 1e-3f, v, c2, w2);
-            float before = 0f, after = 0f;
+            float after = 0f;
             for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++)
-                if (cells[a * 2] == c2[b * 2] && cells[a * 2 + 1] == c2[b * 2 + 1]) { before += Math.Abs(w[a] - w2[b]); after += 1f; }
+                if (cells[a * 2] == c2[b * 2] && cells[a * 2 + 1] == c2[b * 2 + 1]) after += 1f;
             Check(after >= 2f, "neighbouring points share their cells");
             HexWeightsShared(cells, w, c2, w2);
             RBI.Blocks.HexTiling.Sharpen(w, 6f);
