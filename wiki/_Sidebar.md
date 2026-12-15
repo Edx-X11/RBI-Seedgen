@@ -16,6 +16,7 @@
 - [[RBI BaaBucks|BaaBucks]]
 - [[RBI Punked|Punked]]
 - [[RBI Weathered|Weathered]]
+- [[RBI Blocks & Cel|Blocks-and-Cel]]
 - [[RBI World Kit|World-Kit]]
 - [[RBI World Tools|World-Tools]]
 

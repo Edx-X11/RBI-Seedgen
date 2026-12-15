@@ -10,6 +10,7 @@ namespace UnityEngine
         public static float Max(float a, float b) => a > b ? a : b;
         public static float Min(float a, float b) => a < b ? a : b;
         public static int RoundToInt(float f) => (int)System.Math.Round(f, System.MidpointRounding.ToEven);
+        public static float Pow(float f, float p) => (float)System.Math.Pow(f, p);
         public static float Floor(float f) => (float)System.Math.Floor(f);
         public static float Clamp(float v, float lo, float hi) => v < lo ? lo : (v > hi ? hi : v);
         public static int Max(int a, int b) => a > b ? a : b;

@@ -1,0 +1,15 @@
+{
+  "name": "com.edx-x11.blocks",
+  "displayName": "RBI Blocks & Cel",
+  "version": "1.0.0",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.blocks-1.0.0.zip",
+  "unity": "2022.3",
+  "description": "Block worlds and drawn-looking lighting for VRChat, by E_DX. A block landscape builder (hills, beaches, lakes, snow, trees, a little house) with original 16-pixel tiles, corner shading, glass that joins into windows, and water with depth and pixel waves; plus cel shading for any model (banded light that also snaps baked lightmaps, tinted shadows, outlines) and a no-repeat surface shader that hides texture tiling on big floors and fields. Works with RBI Atmos snow and rain. Find it under EDX Assets > Blocks & Cel.",
+  "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
+  "license": "MIT",
+  "licensesUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Edx-X11/RBI-Seedgen/wiki/Blocks-and-Cel",
+  "changelogUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/vrchat/vpm/com.edx-x11.blocks/CHANGELOG.md",
+  "keywords": ["vrchat", "shader", "voxel", "blocks", "cel shading", "toon", "outline", "stochastic tiling", "no repeat", "pixel art"],
+  "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4" }
+}

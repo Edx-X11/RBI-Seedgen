@@ -75,7 +75,7 @@ byte[] nbt = Export.write(Export.Format.NBT, List.of(new Export.Entry(seed, "Gla
 
 ## In VRChat
 
-Nine packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the VRChat Creator Companion from `https://seeds.etworks.xyz/vpm.json` (or [click to add](vcc://vpm/addRepo?url=https%3A%2F%2Fseeds.etworks.xyz%2Fvpm.json)), then find them under **EDX Assets** in Unity:
+Ten packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the VRChat Creator Companion from `https://seeds.etworks.xyz/vpm.json` (or [click to add](vcc://vpm/addRepo?url=https%3A%2F%2Fseeds.etworks.xyz%2Fvpm.json)), then find them under **EDX Assets** in Unity:
 
 | Package | What it is |
 | --- | --- |
@@ -86,6 +86,7 @@ Nine packages for VRChat worlds, built from [`vrchat/`](vrchat). Add them in the
 | **RBI BaaBucks** | Baa Drinks with the sloshing RBI Liquid shader, a vending machine, the Baa Gacha (pity, duplicates, collection), a caps stash, shop items and daily streaks. |
 | **RBI Punked** | A rainy neon city: windows with whole rooms behind them, holo ad pillars in sync for everyone, neon signs bent from any words, a wet street that mirrors the neon, and haze under the street lamps. |
 | **RBI Weathered** | Make a world look lived in: chipped paint, rust and streaks, grime, peeling plaster and faded enamel on one Age slider, an in-world Age Controller, and the Workshop build mode where players arrange furniture, saved between visits. |
+| **RBI Blocks & Cel** | Block worlds (hills, lakes, snow, trees; glass that joins up, water with depth) from original pixel tiles, cel shading with outlines for any model, and a surface shader that hides texture tiling. |
 | **RBI World Kit** | 27 world pieces grown from Maddie's cosy world: doors, Welcome Guide, Night Mode, guestbook, mirrors, tip jar, supporters board, lamps, moods, seats, stage voice, clocks and more. |
 | **RBI World Tools** | Editor only: LOD generator and fixer, room builder, light probe grid, texture canvas. |
 
