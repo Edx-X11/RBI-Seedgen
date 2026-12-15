@@ -1,0 +1,15 @@
+{
+  "name": "com.edx-x11.terrain",
+  "displayName": "RBI Terrain",
+  "version": "1.0.0",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.terrain-1.0.0.zip",
+  "unity": "2022.3",
+  "description": "Real places in your VRChat world, by E_DX: pick a .rbiterrain package made by the RBI Terrain command line and get a Unity terrain of the real hills, with land cover painted on (woods, farmland, towns, moor, roads), a water surface at the lochs' level and every building raised to its height. Real size or a scaled model. Map data © OpenStreetMap contributors. Find it under EDX Assets > Terrain.",
+  "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
+  "license": "MIT",
+  "licensesUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Edx-X11/RBI-Seedgen/wiki/Terrain",
+  "changelogUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/vrchat/vpm/com.edx-x11.terrain/CHANGELOG.md",
+  "keywords": ["vrchat", "terrain", "real world", "openstreetmap", "heightmap", "map", "buildings", "scotland"],
+  "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4" }
+}
