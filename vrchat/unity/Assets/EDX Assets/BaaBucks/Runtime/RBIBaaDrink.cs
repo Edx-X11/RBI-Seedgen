@@ -113,8 +113,6 @@ namespace RBI.BaaBucks
             Show();
         }
 
-        private float _shownFill = -1f;
-
         public override void OnDeserialization()
         {
             if (Mathf.Approximately(fill, _shownFill)) return;   // continuous sync calls this often: only redraw on change
@@ -166,13 +164,12 @@ namespace RBI.BaaBucks
         private void Show()
         {
             if (liquid == null || _block == null) return;
-            _shownFill = fill;
             liquid.GetPropertyBlock(_block);
             _block.SetFloat(_idFill, fill);
             _block.SetFloat(_idWx, _wx);
             _block.SetFloat(_idWz, _wz);
             liquid.SetPropertyBlock(_block);
-            if (fill != _shownFill)
+            if (fill != _shownFill && canStyle)
             {
                 _shownFill = fill;
                 VRC_Pickup p = (VRC_Pickup)GetComponent(typeof(VRC_Pickup));

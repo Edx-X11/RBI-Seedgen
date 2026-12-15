@@ -8,6 +8,8 @@ using RBI.Core;
 
 namespace RBI.Seeds
 {
+    public static class SeedRules
+    {
         /// A seed for reading: the same number in groups of three ("-8 232 117 603 971 054 297"). Type it into
         /// Minecraft without the spaces; the board's copy box keeps the plain number. The minus is part of the seed.
         public static string Grouped(long seed)
@@ -24,8 +26,6 @@ namespace RBI.Seeds
             return (negative ? "-" : "") + o;
         }
 
-    public static class SeedRules
-    {
         public const string DailyTopic = "rbi-seedgen:daily";
 
         /// The seed Minecraft makes from what's typed in its seed box. hasSeed is false for empty text
