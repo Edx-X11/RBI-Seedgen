@@ -267,8 +267,11 @@ def main():
     framework += glob.glob(os.path.join(api, "Facades", "*.dll"))
     framework = [f for f in framework if os.path.exists(f)]
     managed = os.path.join(data, "Managed")
-    engine = sorted(glob.glob(os.path.join(managed, "UnityEngine", "*.dll")))
-    editor_extra = [p for p in glob.glob(os.path.join(managed, "*.dll")) if is_managed(p)]
+    # The per-module assemblies, as Unity's own project files reference them. UnityEngine.dll and UnityEditor.dll
+    # repeat every type the modules have, so referencing them too makes every type ambiguous.
+    facades = ("UnityEngine.dll", "UnityEditor.dll")
+    engine = sorted(p for p in glob.glob(os.path.join(managed, "UnityEngine", "*.dll")) if os.path.basename(p) not in facades)
+    editor_extra = [p for p in glob.glob(os.path.join(managed, "*.dll")) if is_managed(p) and os.path.basename(p) not in facades]
 
     upstream_roots = sdk_dirs + [tmp, ugui]
     up_asms, up_guids, _ = collect(upstream_roots, False)
@@ -306,7 +309,7 @@ def main():
     for a in order:
         if a.constraints and not all(c.lstrip("!") in DEFINES if not c.startswith("!") else c[1:] not in DEFINES for c in a.constraints):
             continue
-        if not a.sources:
+        if not a.sources or "Test" in a.name or "UNITY_INCLUDE_TESTS" in a.constraints:
             continue
         refs = framework + engine + editor_extra
         for r in a.refs:
