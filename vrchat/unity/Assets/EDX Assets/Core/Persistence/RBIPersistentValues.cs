@@ -13,6 +13,8 @@ namespace RBI.Core
     [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class RBIPersistentValues : RBIPersistentItem
     {
+        private void Start() { _JoinBroker(); }
+
         public UdonBehaviour[] listeners;
         public string changedEvent = "_OnValuesChanged";
 
