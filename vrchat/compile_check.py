@@ -64,7 +64,7 @@ def fetch(url, dest=None):
 # ------------------------------------------------------------------ references
 
 def unity_refs():
-    out = os.path.join(CACHE, "unity-" + UNITY)
+    out = os.path.join(CACHE, "unity-" + UNITY + "-2")
     if os.path.exists(os.path.join(out, ".ready")):
         return out
     shutil.rmtree(out, ignore_errors=True)
@@ -73,7 +73,7 @@ def unity_refs():
     rel = info["results"][0] if "results" in info else info
     url = [d["url"] for d in rel["downloads"] if d.get("type") == "TAR_XZ"][0]
     log("Unity %s: streaming the editor archive (about 3 GB) and keeping only its assemblies..." % UNITY)
-    wanted = ("Editor/Data/Managed/", "Editor/Data/MonoBleedingEdge/lib/mono/4.7.1-api/", "Editor/Data/NetStandard/",
+    wanted = ("Editor/Data/Managed/", "Editor/Data/MonoBleedingEdge/lib/mono/unityjit-linux/", "Editor/Data/NetStandard/",
               "Editor/Data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/")
     # curl | xz | tar keeps memory low; tar's wildcards select what we keep.
     cmd = "curl -sSfL '%s' | tar -xJ -C '%s' --wildcards %s" % (url, out, " ".join("'*%s*'" % w for w in wanted))
@@ -221,6 +221,14 @@ def plugin_dlls(roots):
     return dlls
 
 
+def explicit_only(path):
+    """True for a precompiled DLL whose import settings say 'Auto Reference' is off: only asmdefs naming it get it."""
+    try:
+        return "isExplicitlyReferenced: 1" in open(path + ".meta", encoding="utf-8", errors="replace").read()
+    except OSError:
+        return False
+
+
 def is_managed(path):
     """True for .NET assemblies (they have a CLR header); native DLLs can't be referenced."""
     try:
@@ -312,6 +320,12 @@ def main():
                   if os.path.basename(p) not in {os.path.basename(f) for f in framework}]
     if not netstd:
         sys.exit("netstandard.dll for .NET Standard 2.1 isn't in the Unity download")
+    # Editor-only assemblies always compile against the full .NET Framework profile the editor runs on.
+    jit = os.path.join(data, "MonoBleedingEdge", "lib", "mono", "unityjit-linux")
+    framework_editor = sorted(p for p in glob.glob(os.path.join(jit, "*.dll")) + glob.glob(os.path.join(jit, "Facades", "*.dll"))
+                              if is_managed(p))
+    if not framework_editor:
+        sys.exit("the editor's .NET Framework profile isn't in the Unity download")
     managed = os.path.join(data, "Managed")
     # The per-module assemblies, as Unity's own project files reference them. UnityEngine.dll and UnityEditor.dll
     # repeat every type the modules have, so referencing them too makes every type ambiguous.
@@ -320,8 +334,9 @@ def main():
     facades = ("UnityEngine.dll", "UnityEditor.dll")
     big = lambda p: os.path.basename(p) in facades and os.path.getsize(p) > 2_000_000
     engine = sorted(p for p in glob.glob(os.path.join(managed, "UnityEngine", "*.dll")) if not big(p))
-    editor_extra = [p for p in glob.glob(os.path.join(managed, "*.dll")) if is_managed(p) and not big(p)
-                    and not (os.path.basename(p) in facades and any(os.path.basename(e) == os.path.basename(p) for e in engine))]
+    # Of the editor's other assemblies, only the ones Unity's own project files reference.
+    editor_extra = [p for p in (os.path.join(managed, n) for n in ("UnityEditor.Graphs.dll", "Unity.CompilationPipeline.Common.dll"))
+                    if os.path.exists(p)]
     for p in glob.glob(os.path.join(managed, "*.dll")) + glob.glob(os.path.join(managed, "UnityEngine", "*.dll")):
         if os.path.basename(p) in facades:
             log("  %s: %d KB (%s)" % (os.path.relpath(p, data), os.path.getsize(p) // 1024, "left out" if big(p) else "used"))
@@ -371,7 +386,7 @@ def main():
         return all((c[1:] not in DEFINES) if c.startswith("!") else (c in DEFINES) for c in a.constraints)
 
     def compile_asm(a):
-        refs = framework + engine + editor_extra
+        refs = (framework_editor if a.editor else framework) + engine + editor_extra
         for r in a.refs:
             n = ref_name(r)
             if n in built:
@@ -380,7 +395,9 @@ def main():
             # Upstream packages: let them see everything built so far too, so a reference we couldn't resolve by
             # GUID doesn't turn into hundreds of false errors.
             refs += [d for n, d in built.items() if not all_asms[n].ours and d not in refs]
-        refs += plugins
+        named = set(a.precompiled)
+        refs += [p for p in plugins if os.path.basename(p) in named
+                 or (not a.override and not explicit_only(p))]
         defines = defines_rt + [v["define"] for v in a.version_defines if v.get("name") in present and v.get("define")]
         return build(a.name, a.sources, refs, defines, a.unsafe)
 
@@ -422,11 +439,13 @@ def main():
     auto = [built[n] for n, a in all_asms.items() if n in built and a.auto]
     runtime = [p for p in loose if "Editor" not in p.split(os.sep)]
     editor = [p for p in loose if "Editor" in p.split(os.sep)]
-    refs = framework + engine + editor_extra + auto + plugins
+    auto_plugins = [p for p in plugins if not explicit_only(p)]
+    refs = framework + engine + editor_extra + auto + auto_plugins
     dll, errors, text = build("Assembly-CSharp", runtime, refs, defines_rt, True)
     problems += errors
     if dll:
-        dll2, errors2, text2 = build("Assembly-CSharp-Editor", editor, refs + [dll], defines_rt, True)
+        refs_editor = framework_editor + engine + editor_extra + auto + auto_plugins + [dll]
+        dll2, errors2, text2 = build("Assembly-CSharp-Editor", editor, refs_editor, defines_rt, True)
         problems += errors2
         if not dll2 and not errors2:
             log(text2[-3000:])

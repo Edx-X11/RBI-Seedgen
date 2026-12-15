@@ -81,6 +81,6 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/rbi-unity-ref
-          key: unity-ref-${{ hashFiles('vrchat/tool.json') }}-v1
+          key: unity-ref-${{ hashFiles('vrchat/tool.json') }}-v2
       - name: Compile against Unity and the VRChat SDK
         run: python3 vrchat/compile_check.py
