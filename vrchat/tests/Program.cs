@@ -769,6 +769,10 @@ internal static class Program
         }
         for (int c = 0; c < RBI.Atmos.LookRules.Channels; c++) Check(RBI.Atmos.LookRules.Apply(0.42f, 0, c, 1f) == 0.42f, "Natural leaves the day alone");
         Check(Math.Abs(RBI.Atmos.LookRules.Value(1, 0) - 0x16 / 255f) < 0.01f, "Rainy night's ambient is E_DX Rose Night");
+        Check(RBI.Seeds.SeedRules.Grouped(-8232117603971054297L) == "-8 232 117 603 971 054 297", "seeds read in groups of three");
+        Check(RBI.Seeds.SeedRules.Grouped(42) == "42" && RBI.Seeds.SeedRules.Grouped(1000) == "1 000" && RBI.Seeds.SeedRules.Grouped(long.MinValue) == "-9 223 372 036 854 775 808", "grouping edges");
+        Check(RBI.Atmos.FeedRules.Part(8) == "this morning" && RBI.Atmos.FeedRules.Part(13) == "this afternoon" && RBI.Atmos.FeedRules.Part(19) == "this evening" && RBI.Atmos.FeedRules.Part(23) == "tonight" && RBI.Atmos.FeedRules.Part(3) == "tonight", "the part of the day");
+        Check(RBI.Atmos.FeedRules.Fill("3 here tonight", "", 9, 0, 3, "").EndsWith("here this morning"), "old 'tonight' lines follow the clock");
         Check(RBI.Atmos.LookRules.ApplyLit(0.1f, RBI.Atmos.LookRules.FogBank, RBI.Atmos.LookRules.FogR, 1f, 0f) < 0.25f, "Fog bank's fog is dark at night, not a white wall");
         Check(Math.Abs(RBI.Atmos.LookRules.ApplyLit(0.1f, RBI.Atmos.LookRules.FogBank, RBI.Atmos.LookRules.FogR, 1f, 1f) - RBI.Atmos.LookRules.Apply(0.1f, RBI.Atmos.LookRules.FogBank, RBI.Atmos.LookRules.FogR, 1f)) < 1e-6f, "by day it's the plain look");
         Check(RBI.Atmos.LookRules.ApplyLit(0.4f, RBI.Atmos.LookRules.NeonNoir, RBI.Atmos.LookRules.FogDensity, 1f, 0f) == RBI.Atmos.LookRules.Apply(0.4f, RBI.Atmos.LookRules.NeonNoir, RBI.Atmos.LookRules.FogDensity, 1f), "night looks aren't dimmed");

@@ -51,7 +51,13 @@ namespace RBI.BaaBucks
 
         public void _Daily()
         {
-            if (wallet == null || !wallet.ready) { SendCustomEventDelayedSeconds(nameof(_Daily), 1f); return; }
+            if (wallet == null) { Debug.LogWarning("[RBI BaaBucks] The earner has no Wallet set, so there's no daily bonus. Set Wallet in its Inspector."); return; }
+            if (!wallet.ready)
+            {
+                if (++_waits > 60) { Debug.LogWarning("[RBI BaaBucks] The wallet never got ready; no daily bonus this visit."); return; }
+                SendCustomEventDelayedSeconds(nameof(_Daily), 1f);
+                return;
+            }
             System.DateTime now = System.DateTime.UtcNow;
             int today = EDXDaily.DateKey(now.Year, now.Month, now.Day);
             int last, saved;
@@ -71,9 +77,30 @@ namespace RBI.BaaBucks
 
         public void _Playtime()
         {
-            if (!playtimeReward) return;
-            if (wallet != null && wallet._Add(playtimeAmount)) Say("+" + wallet._Format(playtimeAmount) + " for hanging out");
+            if (!playtimeReward || wallet == null) return;
+            // Only pays if you've been around: moved or looked about since last time (not standing AFK).
+            if (_active && wallet._Add(playtimeAmount)) Say("+" + wallet._Format(playtimeAmount) + " for hanging out");
+            _active = false;
             SendCustomEventDelayedSeconds(nameof(_Playtime), playtimeSeconds);
+        }
+
+        private int _waits;
+        private bool _active;
+        private Vector3 _lastPos;
+        private Quaternion _lastLook;
+        private float _nextLook;
+
+        private void Update()
+        {
+            if (_active || !playtimeReward || Time.time < _nextLook) return;
+            _nextLook = Time.time + 2f;
+            VRCPlayerApi me = Networking.LocalPlayer;
+            if (!Utilities.IsValid(me)) return;
+            Vector3 pos = me.GetPosition();
+            Quaternion look = me.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).rotation;
+            if (Vector3.Distance(pos, _lastPos) > 0.5f || Quaternion.Angle(look, _lastLook) > 15f) _active = true;
+            _lastPos = pos;
+            _lastLook = look;
         }
 
         private void Say(string s)

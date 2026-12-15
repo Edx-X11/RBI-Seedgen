@@ -6,12 +6,23 @@ namespace RBI.Atmos
 {
     public static class FeedRules
     {
-        /// Fills in {weather}, {time}, {players} and {date} in a ticker line.
+        /// "this morning" (5-12), "this afternoon" (12-17), "this evening" (17-21) or "tonight".
+        public static string Part(int hour)
+        {
+            if (hour >= 5 && hour < 12) return "this morning";
+            if (hour >= 12 && hour < 17) return "this afternoon";
+            if (hour >= 17 && hour < 21) return "this evening";
+            return "tonight";
+        }
+
+        /// Fills in {weather}, {time}, {players}, {date} and {part} (this morning / afternoon / evening, tonight) in a ticker line.
         public static string Fill(string line, string weather, int hour, int minute, int players, string date)
         {
             if (line == null) return "";
             string time = (hour < 10 ? "0" : "") + hour + ":" + (minute < 10 ? "0" : "") + minute;
-            return line.Replace("{weather}", weather).Replace("{time}", time).Replace("{players}", players.ToString()).Replace("{date}", date);
+            // Tickers made before {part} existed say "here tonight" whatever the hour: that follows the clock too.
+            line = line.Replace("here tonight", "here {part}");
+            return line.Replace("{weather}", weather).Replace("{time}", time).Replace("{players}", players.ToString()).Replace("{date}", date).Replace("{part}", Part(hour));
         }
 
         /// A short date like "Tue 15 Dec" (dayOfWeek 0 = Sunday).

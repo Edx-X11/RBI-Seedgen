@@ -20,12 +20,14 @@ namespace RBI.Punked
 
         [NonSerialized] public float litShare;
         private MaterialPropertyBlock _block;
-        private int _id;
+        private int _id, _idGlobal, _idOn;
 
         private void Start()
         {
             _block = new MaterialPropertyBlock();
             _id = VRCShader.PropertyToID("_LitAmount");
+            _idGlobal = VRCShader.PropertyToID("_Udon_RBILitShare");
+            _idOn = VRCShader.PropertyToID("_Udon_RBILitClock");
             _Tick();
         }
 
@@ -34,6 +36,9 @@ namespace RBI.Punked
             DateTime now = DateTime.Now;
             float hour = followClock ? now.Hour + now.Minute / 60f : fixedHour;
             litShare = PunkedRules.LitShare(hour, eveningLit);
+            // Every Lit Windows material follows this too, listed or not (a global), so new buildings join in by themselves.
+            VRCShader.SetGlobalFloat(_idGlobal, litShare);
+            VRCShader.SetGlobalFloat(_idOn, 1f);
             for (int i = 0; buildings != null && i < buildings.Length; i++)
             {
                 if (buildings[i] == null) continue;

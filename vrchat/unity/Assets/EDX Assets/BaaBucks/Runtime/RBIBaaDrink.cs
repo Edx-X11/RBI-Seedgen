@@ -14,7 +14,9 @@ using RBI.Core;
 
 namespace RBI.BaaBucks
 {
-    [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
+    // Continuous, not Manual: this sits on the pickup with VRCObjectSync, which VRChat expects to share its object only
+    // with continuous-sync behaviours (manual sync beside it may not deliver). One float is cheap to send.
+    [UdonBehaviourSyncMode(BehaviourSyncMode.Continuous)]
     public class RBIBaaDrink : UdonSharpBehaviour
     {
         [Header("Drink")]
@@ -23,6 +25,8 @@ namespace RBI.BaaBucks
         public int sips = 5;
         [Tooltip("BaaBucks for finishing it (the cap).")]
         public int capsReward = 1;
+        [Tooltip("Can style: sips, fizz, a sip sound and the cap reward when finished. Off for bottles (the cosy-world rule: only cans fizz): the drink still sloshes when you carry it.")]
+        public bool canStyle = false;
         public RBIWallet wallet;
 
         [Header("Looks and sounds")]
@@ -63,13 +67,13 @@ namespace RBI.BaaBucks
 
         public override void OnPickupUseDown()
         {
-            _Sip();
+            if (canStyle) _Sip();
         }
 
         /// Takes a sip (whoever holds it owns it, so they can change the level).
         public void _Sip()
         {
-            if (fill <= 0f) return;
+            if (!canStyle || fill <= 0f) return;
             if (!Networking.IsOwner(gameObject)) Networking.SetOwner(Networking.LocalPlayer, gameObject);
             fill = BaaBucksRules.AfterSip(fill, sips);
             RequestSerialization();
@@ -109,8 +113,11 @@ namespace RBI.BaaBucks
             Show();
         }
 
+        private float _shownFill = -1f;
+
         public override void OnDeserialization()
         {
+            if (Mathf.Approximately(fill, _shownFill)) return;   // continuous sync calls this often: only redraw on change
             if (fill > 0f) _rewarded = false;
             Show();
         }
@@ -159,6 +166,7 @@ namespace RBI.BaaBucks
         private void Show()
         {
             if (liquid == null || _block == null) return;
+            _shownFill = fill;
             liquid.GetPropertyBlock(_block);
             _block.SetFloat(_idFill, fill);
             _block.SetFloat(_idWx, _wx);

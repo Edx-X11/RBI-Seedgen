@@ -28,6 +28,12 @@ namespace RBI.WorldKit
         public GameObject[] pages;
         public Text pageLabel;
         public Button[] tabButtons;
+        [Tooltip("The tab buttons' backgrounds: the open page's tab is lit up.")]
+        public Image[] tabImages;
+        [Tooltip("The Off / Low / Medium / High buttons' backgrounds: the mirrors' current setting is lit up.")]
+        public Image[] mirrorImages;
+        public Color activeColour = new Color(0.55f, 0.27f, 0.36f, 1f);
+        public Color idleColour = new Color(0.2f, 0.1f, 0.149f, 1f);
 
         [Header("Settings it controls")]
         public RBINightMode nightMode;
@@ -53,6 +59,7 @@ namespace RBI.WorldKit
             InteractionText = "Open the Welcome Guide";
             if (card != null) card.SetActive(false);
             ShowPage(0);
+            SendCustomEventDelayedSeconds(nameof(_MirrorLabels), 2f);   // after the mirrors have restored their saved setting
         }
 
         public override void OnPlayerRestored(VRCPlayerApi player)
@@ -132,16 +139,17 @@ namespace RBI.WorldKit
             if (n == 0) return;
             page = (p % n + n) % n;
             for (int i = 0; i < n; i++) if (pages[i] != null) pages[i].SetActive(i == page);
-            for (int i = 0; tabButtons != null && i < tabButtons.Length; i++) if (tabButtons[i] != null) tabButtons[i].interactable = i != page;
+            // The open tab is lit up rather than greyed out (a disabled button drew blank).
+            for (int i = 0; tabImages != null && i < tabImages.Length; i++) if (tabImages[i] != null) tabImages[i].color = i == page ? activeColour : idleColour;
             if (pageLabel != null) pageLabel.text = (page + 1) + " / " + n;
         }
 
         // ---------------------------------------------------------------- settings
 
-        public void _MirrorOff() { for (int i = 0; mirrors != null && i < mirrors.Length; i++) if (mirrors[i] != null) mirrors[i]._SetOff(); }
-        public void _MirrorLow() { for (int i = 0; mirrors != null && i < mirrors.Length; i++) if (mirrors[i] != null) mirrors[i]._SetLow(); }
-        public void _MirrorMedium() { for (int i = 0; mirrors != null && i < mirrors.Length; i++) if (mirrors[i] != null) mirrors[i]._SetMedium(); }
-        public void _MirrorHigh() { for (int i = 0; mirrors != null && i < mirrors.Length; i++) if (mirrors[i] != null) mirrors[i]._SetHigh(); }
+        public void _MirrorOff() { for (int i = 0; mirrors != null && i < mirrors.Length; i++) if (mirrors[i] != null) mirrors[i]._SetOff(); _MirrorLabels(); }
+        public void _MirrorLow() { for (int i = 0; mirrors != null && i < mirrors.Length; i++) if (mirrors[i] != null) mirrors[i]._SetLow(); _MirrorLabels(); }
+        public void _MirrorMedium() { for (int i = 0; mirrors != null && i < mirrors.Length; i++) if (mirrors[i] != null) mirrors[i]._SetMedium(); _MirrorLabels(); }
+        public void _MirrorHigh() { for (int i = 0; mirrors != null && i < mirrors.Length; i++) if (mirrors[i] != null) mirrors[i]._SetHigh(); _MirrorLabels(); }
 
         public void _Furniture()
         {
@@ -163,8 +171,17 @@ namespace RBI.WorldKit
         public void _NightLighter() { if (nightMode != null) nightMode._Lighter(); }
         public void _NightOff() { if (nightMode != null) nightMode._Off(); }
 
+        /// Lights up the button for the first mirror's setting (they're all set together from here).
+        public void _MirrorLabels()
+        {
+            int mode = -1;
+            for (int i = 0; mirrors != null && i < mirrors.Length && mode < 0; i++) if (mirrors[i] != null) mode = mirrors[i].mode;
+            for (int i = 0; mirrorImages != null && i < mirrorImages.Length; i++) if (mirrorImages[i] != null) mirrorImages[i].color = i == mode ? activeColour : idleColour;
+        }
+
         private void Labels()
         {
+            _MirrorLabels();
             if (furnitureLabel != null && furniture != null) furnitureLabel.text = furniture.solid ? "Furniture: solid" : "Furniture: walk through";
         }
 

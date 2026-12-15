@@ -14,7 +14,7 @@ namespace RBI.Atmos
     [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class RBITicker : RBIPersistentItem
     {
-        [TextArea] public string[] lines = { "{time}  ·  {weather}", "Welcome in  ·  {players} here tonight" };
+        [TextArea] public string[] lines = { "{time}  ·  {weather}", "Welcome in  ·  {players} here {part}" };
         public string separator = "     •     ";
         public Text strip;
         [Tooltip("The masked area the strip scrolls across.")]

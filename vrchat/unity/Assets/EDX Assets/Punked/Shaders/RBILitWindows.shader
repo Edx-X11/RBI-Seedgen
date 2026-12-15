@@ -91,7 +91,9 @@ Shader "RBI/Punked/Lit Windows"
                 float h = rbiHash21(cell + _Seed * 17.13);
                 float h2 = rbiHash21(cell * 1.7 + _Seed * 3.1);
                 float h3 = rbiHash21(cell * 2.3 + 11.0);
-                lit = step(h, _LitAmount);
+                // With an RBI City Clock in the world, every building follows its share of lit rooms; without one, the
+                // material's own Share of rooms lit is used, so windows always show something.
+                lit = step(h, _Udon_RBILitClock > 0.5 ? _Udon_RBILitShare : _LitAmount);
 
                 // ray from the glass into a box: x,y in -1..1, depth 0..-d
                 float d = _RoomDepth * (0.8 + 0.4 * h3);

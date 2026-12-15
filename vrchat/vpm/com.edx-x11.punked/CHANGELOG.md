@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 (2026-12-15)
+
+- Neon keeps its colour without bloom: bright pink no longer clips to white. Default brightness 2.2 and a softer core; a "Keep the colour without bloom" switch on the material (turn it off if your world has bloom).
+- Neon Sign window: glow strength, tube thickness, backboard on/off and colour, who can switch it (everyone, just whoever clicks, or keepers), a list of letters it can't draw, and "Put it on the wall I'm looking at". Wider labels.
+- Neon signs default to switching just for whoever clicks. Their glow light is realtime, so no baked glow stays on the wall when the sign's off.
+- Lit Windows always show lit rooms, City Clock or not; with a City Clock every Lit Windows building follows it, including ones added later.
+
 ## 1.0.4 (2026-12-15)
 
 - Wet Street asks for shader model 3.5: its lighting needs more per-pixel data than 3.0 allows, which can turn it white on some setups.

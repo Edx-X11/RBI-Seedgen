@@ -1,8 +1,8 @@
 {
   "name": "com.edx-x11.worldtools",
   "displayName": "RBI World Tools",
-  "version": "1.0.0",
-  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.worldtools-1.0.0.zip",
+  "version": "1.0.1",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.worldtools-1.0.1.zip",
   "unity": "2022.3",
   "description": "Editor tools for building VRChat worlds by E_DX: a LOD generator (simplified copies by vertex clustering, culling), a LOD Group fixer, a heavy-mesh report, a light probe grid window and a procedural texture canvas. Editor only: nothing here is uploaded with your world. Find it under EDX Assets > World Tools.",
   "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },

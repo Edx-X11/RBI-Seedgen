@@ -154,12 +154,12 @@ namespace RBI.BaaBucks
             if (!_restored || wallet == null || !wallet.ready) { Say("Loading your BaaBucks..."); return; }
             int now = Networking.GetServerTimeInMilliseconds();
             if (lastSpinMs != 0 && now - lastSpinMs < spinCooldownMs) { Say("The machine is still turning..."); return; }
-            if (!wallet._Spend(spinCost)) { Say("You need " + wallet._Format(spinCost) + " to spin (you have " + wallet._Balance() + ")."); return; }
-
             ReadSaved();   // fresh, in case another script changed them
+            // Roll first and pay after, so a machine set up with a tier that has no prizes never takes your money.
             int tier = GachaRules.Tier(Random.value, tierWeights, pity, pityAt, pityTier);
             int prize = GachaRules.Prize(Random.value, prizeTier, tier);
-            if (prize < 0) return;
+            if (prize < 0) { Say("This machine has no prizes set up yet. Your BaaBucks are safe."); return; }
+            if (!wallet._Spend(spinCost)) { Say("You need " + wallet._Format(spinCost) + " to spin (you have " + wallet._Balance() + ")."); return; }
             tier = prizeTier[prize];
             bool duplicate = GachaRules.Has(collection, prize);
             pity = GachaRules.NextPity(pity, tier, pityTier);
@@ -426,11 +426,17 @@ namespace RBI.BaaBucks
             if (bannerText != null) bannerText.text = s;
             if (banner == null) return;
             banner.SetActive(true);
+            _said++;
             SendCustomEventDelayedSeconds(nameof(_HideBanner), 4f);
         }
 
+        private int _said, _hidden;
+
         public void _HideBanner()
         {
+            // Each message asks to be hidden 4 s later; only the newest one's timer actually hides it.
+            _hidden++;
+            if (_hidden < _said) return;
             if (banner != null) banner.SetActive(false);
         }
     }

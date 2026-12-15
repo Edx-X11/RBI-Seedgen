@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 (2026-12-15)
+
+- Ticker: {part} says this morning, this afternoon, this evening or tonight, and older lines saying "here tonight" follow the clock too.
+
 ## 1.1.2 (2026-12-15)
 
 - Rain is lighter: how many drops fall now follows how hard it's raining (drizzle is sparse, a storm is full) and each drop is fainter. Same for Neon rain and Storm.

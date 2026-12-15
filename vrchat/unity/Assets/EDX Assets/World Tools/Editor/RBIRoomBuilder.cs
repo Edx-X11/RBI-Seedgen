@@ -8,6 +8,7 @@
 // Optional extras: a box-projected reflection probe and a light probe grid sized to the room. Static flags are set for
 // baking (glass is left dynamic).
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -86,6 +87,16 @@ namespace RBI.WorldTools
             Material fm = floorMat ?? WoodFloor(), wm = wallMat ?? Wallpaper(), cm = ceilingMat ?? Solid("RBI Ceiling", new Color(0.94f, 0.9f, 0.82f), 0.05f);
             Material tm = trimMat ?? Solid("RBI Trim " + ColorUtility.ToHtmlStringRGB(woodColour), woodColour * 0.7f, 0.25f), gm = glassMat ?? Glass();
 
+            // Building again used to leave a second room of the same name on top of the first.
+            GameObject old = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects().FirstOrDefault(g => g.name == roomName);
+            if (old != null)
+            {
+                int choice = EditorUtility.DisplayDialogComplex("RBI Room Builder", "There's already a room called \"" + roomName + "\" in this scene.",
+                    "Replace it", "Cancel", "Build another");
+                if (choice == 1) return;
+                if (choice == 0) Undo.DestroyObjectImmediate(old);
+                else roomName = GameObjectUtility.GetUniqueNameForSibling(null, roomName);
+            }
             GameObject root = new GameObject(roomName);
             Undo.RegisterCreatedObjectUndo(root, "Build room");
             Vector3 at = SceneView.lastActiveSceneView != null ? SceneView.lastActiveSceneView.pivot : Vector3.zero;

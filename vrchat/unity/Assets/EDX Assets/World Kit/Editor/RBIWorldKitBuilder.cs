@@ -158,9 +158,11 @@ namespace RBI.WorldKit
                 string[] tabs = { "Welcome", "Rules", "Settings" };
                 guide.pages = new GameObject[tabs.Length];
                 guide.tabButtons = new Button[tabs.Length];
+                guide.tabImages = new Image[tabs.Length];
                 for (int i = 0; i < tabs.Length; i++)
                 {
                     guide.tabButtons[i] = EDXUIKit.Btn(canvas, "Tab " + tabs[i], 40 + i * 200, 100, 190, 56, tabs[i], 24, ub, "_Page" + i, out bt, out bi);
+                    guide.tabImages[i] = bi;
                     var page = EDXUIKit.Rect(canvas, "Page " + tabs[i], 40, 176, 820, 420).gameObject;
                     guide.pages[i] = page;
                 }
@@ -168,7 +170,7 @@ namespace RBI.WorldKit
                 EDXUIKit.Txt(guide.pages[1], "Text", 0, 0, 820, 420, "Be kind. Keep it cosy. Ask before you hug.", 26, EDXUIKit.Ink, TextAnchor.UpperLeft);
 
                 GameObject s = guide.pages[2];
-                EDXUIKit.Txt(s, "Night Heading", 0, 0, 400, 44, "Night Mode", 26, EDXUIKit.Dim, TextAnchor.MiddleLeft);
+                EDXUIKit.Txt(s, "Night Heading", 0, 0, 400, 44, "Night Mode", 26, EDXUIKit.Rose, TextAnchor.MiddleLeft, FontStyle.Bold);
                 var slider = DefaultControls.CreateSlider(new DefaultControls.Resources()).GetComponent<Slider>();
                 var srt = (RectTransform)slider.transform;
                 srt.SetParent(s.transform, false);
@@ -183,9 +185,10 @@ namespace RBI.WorldKit
                 night.sliders = new Slider[] { slider };
                 night.labels = new Text[] { nl };
 
-                EDXUIKit.Txt(s, "Mirror Heading", 0, 140, 400, 44, "Mirrors", 26, EDXUIKit.Dim, TextAnchor.MiddleLeft);
+                EDXUIKit.Txt(s, "Mirror Heading", 0, 140, 400, 44, "Mirrors", 26, EDXUIKit.Rose, TextAnchor.MiddleLeft, FontStyle.Bold);
                 string[] mirror = { "Off", "Low", "Medium", "High" };
-                for (int i = 0; i < 4; i++) EDXUIKit.Btn(s, "Mirror " + mirror[i], i * 200, 192, 190, 64, mirror[i], 24, ub, "_Mirror" + mirror[i], out bt, out bi);
+                guide.mirrorImages = new Image[4];
+                for (int i = 0; i < 4; i++) { EDXUIKit.Btn(s, "Mirror " + mirror[i], i * 200, 192, 190, 64, mirror[i], 24, ub, "_Mirror" + mirror[i], out bt, out bi); guide.mirrorImages[i] = bi; }
                 EDXUIKit.Btn(s, "Furniture", 0, 290, 390, 64, "Furniture", 24, ub, "_Furniture", out bt, out bi);
                 guide.furnitureLabel = bt;
                 var toggleGo = DefaultControls.CreateToggle(new DefaultControls.Resources());
@@ -194,7 +197,13 @@ namespace RBI.WorldKit
                 trt.anchorMin = trt.anchorMax = trt.pivot = new Vector2(0f, 1f);
                 trt.anchoredPosition = new Vector2(420, -300);
                 trt.sizeDelta = new Vector2(400, 40);
-                toggleGo.GetComponentInChildren<Text>().text = "Don't show when I arrive";
+                var toggleText = toggleGo.GetComponentInChildren<Text>();
+                toggleText.text = "Don't show when I arrive";
+                toggleText.font = EDXUIKit.DefaultFont();
+                toggleText.fontSize = 24;                 // the default toggle's label is 14 and grey: unreadable in VR
+                toggleText.color = EDXUIKit.Ink;
+                ((RectTransform)toggleText.transform).offsetMin = new Vector2(34, 0);
+                foreach (var img in toggleGo.GetComponentsInChildren<Image>()) if (img.gameObject.name == "Background") ((RectTransform)img.transform).sizeDelta = new Vector2(28, 28);
                 var toggle = toggleGo.GetComponent<Toggle>();
                 toggle.isOn = false;
                 UnityEventTools.AddStringPersistentListener(toggle.onValueChanged, new UnityAction<string>(ub.SendCustomEvent), "_DontShowChanged");

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 (2026-12-15)
+
+- Fixed: a spin on a machine with no prizes for the tier it rolled kept your BaaBucks. It now rolls first and only charges for a real prize.
+- Fixed: an older message's timer could hide a newer one on the gacha banner.
+- Fixed: the earner retried forever when it had no wallet; the playtime reward paid while you were AFK (now only if you've moved or looked around).
+- Drinks sync with Continuous mode beside VRC Object Sync (Manual sync there may not deliver the fill level).
+- Bottles don't fizz: drinks have a Can Style switch (sips, fizz, sound and the cap reward), off for the five bottles, per the cosy-world rule that only cans fizz.
+- Gacha prize cards show a capsule picture instead of an empty ring. The vending machine gets its own vend and "not enough" sounds. A new wallet comes with a small balance board.
+
 ## 1.0.2 (2026-12-15)
 
 - Fixed: the liquid shader didn't compile: a variable was called `half`, which is a type name in shaders.
