@@ -41,12 +41,31 @@ namespace RBI.Weathered
             Folders();
             string path = Gen + "/RBI " + name + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (m != null) return m;
             string shader = name == "Peeling Plaster" ? "RBI/Weathered/Peeling Plaster"
                 : name.StartsWith("Retro Enamel") ? "RBI/Weathered/Retro Enamel" : "RBI/Weathered/Aged Surface";
             Shader s = Shader.Find(shader);
+            if (m != null)
+            {
+                if (m.shader != null && m.shader.name == shader) return m;
+                // Made while the shader was broken (so it fell back to plain white Standard): repair it in place, so
+                // everything already using it is fixed too.
+                if (s == null) return m;
+                m.shader = s;
+                Configure(m, name);
+                EditorUtility.SetDirty(m);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[RBI Weathered] Repaired the " + name + " material (it was made while the shader wasn't working).");
+                return m;
+            }
             if (s == null) { Debug.LogWarning("[RBI Weathered] " + shader + " didn't compile: check the Console."); s = Shader.Find("Standard"); }
             m = new Material(s) { enableInstancing = true };
+            Configure(m, name);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        private static void Configure(Material m, string name)
+        {
             switch (name)
             {
                 case "Painted Wood":
@@ -70,8 +89,6 @@ namespace RBI.Weathered
                     m.SetColor("_Colour", new Color(0.72f, 0.1f, 0.14f)); m.SetFloat("_Metallic", 0.35f);
                     break;
             }
-            AssetDatabase.CreateAsset(m, path);
-            return m;
         }
 
         private static void ApplyPreset(string name)

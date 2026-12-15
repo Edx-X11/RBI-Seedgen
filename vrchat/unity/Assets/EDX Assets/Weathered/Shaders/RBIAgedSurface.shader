@@ -60,28 +60,33 @@ Shader "RBI/Weathered/Aged Surface"
         #include "RBIWeathered.cginc"
 
         sampler2D _PaintTex, _BaseTex, _BumpMap, _WearMask;
+        float4 _PaintTex_ST, _BaseTex_ST, _BumpMap_ST, _WearMask_ST;
         float4 _PaintColour, _BaseColour, _RustColour, _GrimeColour;
         float _VaryByPlace, _Age, _FollowWorld, _Seed, _NoiseScale, _PaintGloss, _Chips, _Fade, _BaseMetal, _BaseGloss;
         float _Rust, _Streaks, _Grime, _GrimeHeight, _GrimeBottom, _UseVertexWear, _UseAtmos, _Wet;
 
+        // Kept small so it fits Quest-level shaders: one UV (each texture applies its own tiling), the object-space
+        // position and normal, and the vertex colour.
         struct Input
         {
-            float2 uv_PaintTex; float2 uv_BaseTex; float2 uv_BumpMap; float2 uv_WearMask;
-            float3 objPos; float3 objNormal; float4 color : COLOR; float3 worldNormal; INTERNAL_DATA
+            float2 meshUV; float3 objPos; float3 objNormal; float4 color : COLOR;
         };
 
         void vert(inout appdata_full v, out Input o)
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
+            o.meshUV = v.texcoord.xy;
             o.objPos = v.vertex.xyz;
             o.objNormal = v.normal;
         }
+
+        float2 tiled(float2 uv, float4 st) { return uv * st.xy + st.zw; }
 
         void surf(Input IN, inout SurfaceOutputStandard o)
         {
             float age = rbiw_age(_Age, _FollowWorld);
             float3 p = IN.objPos * _NoiseScale + _Seed * 7.31 + rbiw_place(_VaryByPlace);
-            float2 wear = lerp(tex2D(_WearMask, IN.uv_WearMask).rg, IN.color.rg, _UseVertexWear);
+            float2 wear = lerp(tex2D(_WearMask, tiled(IN.meshUV, _WearMask_ST)).rg, IN.color.rg, _UseVertexWear);
             float edge = wear.r, crease = wear.g;
 
             // Chips: edges go first (they get knocked), flat faces later. Two noise sizes: big flakes and small nicks.
@@ -91,14 +96,14 @@ Shader "RBI/Weathered/Aged Surface"
             // A thin dark lip where paint breaks, so chips read as layers.
             float lip = rbiw_reveal(chipN, chipCover + 0.05, 0.02) - bare;
 
-            float3 paint = _PaintColour.rgb * tex2D(_PaintTex, IN.uv_PaintTex).rgb;
+            float3 paint = _PaintColour.rgb * tex2D(_PaintTex, tiled(IN.meshUV, _PaintTex_ST)).rgb;
             // Sun fade: up-facing paint loses colour and gloss (chalky).
             float sunny = saturate(normalize(IN.objNormal).y * 0.5 + 0.5);
             float fade = rbiw_coverage(age, 0.2, 0.9) * _Fade * (0.4 + 0.6 * sunny);
             float lum = dot(paint, float3(0.3, 0.59, 0.11));
             paint = lerp(paint, lerp(lum.xxx, 0.85.xxx, 0.35), fade * 0.7);
 
-            float3 under = _BaseColour.rgb * tex2D(_BaseTex, IN.uv_BaseTex).rgb;
+            float3 under = _BaseColour.rgb * tex2D(_BaseTex, tiled(IN.meshUV, _BaseTex_ST)).rgb;
 
             // Rust: bare metal rusts from the middle of each chip outwards.
             float rustN = rbiw_fbm(p * 1.7 + 3.1);
@@ -132,7 +137,7 @@ Shader "RBI/Weathered/Aged Surface"
             o.Metallic = metal;
             o.Smoothness = smooth;
             // Rust and grime are rough and lumpy: bend the normal a little where they are.
-            float3 n = UnpackNormal(tex2D(_BumpMap, IN.uv_BumpMap));
+            float3 n = UnpackNormal(tex2D(_BumpMap, tiled(IN.meshUV, _BumpMap_ST)));
             float bump = (rust + grime * 0.5 + lip) * 0.6;
             float dx = rbiw_noise(p * 6.0) - rbiw_noise(p * 6.0 + float3(0.05, 0, 0));
             float dy = rbiw_noise(p * 6.0) - rbiw_noise(p * 6.0 + float3(0, 0.05, 0));

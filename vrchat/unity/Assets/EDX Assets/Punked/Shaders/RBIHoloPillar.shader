@@ -25,6 +25,7 @@ Shader "RBI/Punked/Holo Pillar"
         _EdgeGlow ("Edge glow", Range(0, 4)) = 1.4
         _FadeEnds ("Fade at top and bottom", Range(0.01, 0.5)) = 0.12
         _Transition ("Ad change wipe (seconds)", Range(0, 2)) = 0.6
+        _Back ("Far side seen through it", Range(0, 1)) = 0.12
     }
     SubShader
     {
@@ -44,7 +45,7 @@ Shader "RBI/Punked/Holo Pillar"
 
             sampler2D _Ads;
             float4 _Frames, _Tint;
-            float _Repeat, _Frame, _FrameSeconds, _Intensity, _Scanlines, _ScanDensity, _Flicker, _Glitch, _Fringe, _EdgeGlow, _FadeEnds, _Transition;
+            float _Repeat, _Frame, _FrameSeconds, _Intensity, _Scanlines, _ScanDensity, _Flicker, _Glitch, _Fringe, _EdgeGlow, _FadeEnds, _Transition, _Back;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float3 normal : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 wpos : TEXCOORD1; float3 wn : TEXCOORD2; UNITY_FOG_COORDS(3) UNITY_VERTEX_OUTPUT_STEREO };
@@ -71,7 +72,7 @@ Shader "RBI/Punked/Holo Pillar"
                 return tex2D(_Ads, (frac(uv) + cell) / count).rgb;
             }
 
-            fixed4 frag (v2f i) : SV_Target
+            fixed4 frag (v2f i, float face : VFACE) : SV_Target
             {
                 float t = _Time.y;
                 float slot = _Frame >= 0 ? _Frame : floor(t / max(0.5, _FrameSeconds));
@@ -97,6 +98,8 @@ Shader "RBI/Punked/Holo Pillar"
                 float rim = pow(1.0 - abs(dot(normalize(i.wn), v)), 2.0) * _EdgeGlow;
 
                 float3 col = (c * _Tint.rgb + _Tint.rgb * rim * 0.4) * scan * flick * ends * _Intensity;
+                // The far side of the pillar shows through it: keep it faint, or its (mirrored) ad doubles up the text.
+                col *= face > 0 ? 1.0 : _Back;
                 fixed4 o = fixed4(col, 1);
                 UNITY_APPLY_FOG_COLOR(i.fogCoord, o, fixed4(0, 0, 0, 0));   // additive: fog fades it to nothing
                 return o;
