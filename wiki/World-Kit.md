@@ -6,7 +6,7 @@ The building blocks of a cosy world, grown from Maddie's own VRChat world and ma
 
 | Piece | What it does |
 |---|---|
-| **RBI Door Teleporter** | Fades to black, teleports and fades back in. Has an optional door sound and cooldown, can be locked so only the instance owner opens it, and can show "N people inside" from an RBI Room Presence. *Door Pair* makes two linked doors. |
+| **RBI Door Teleporter** | Fades to black, teleports and fades back in. Has an optional door sound and cooldown, can be locked so only the instance owner opens it, and can show "N people inside" from an RBI Room Presence. *Door Pair* makes two linked, modelled doors (walnut panels, a painted frame, brass handle and plaque). |
 | **RBI Room Presence** | Counts who's in a room, and mutes room-only speakers for anyone outside. |
 | **RBI Void Catcher** | Sends players who fall out of the world back to spawn. Pickups go home, and gacha prizes go back into their machine. |
 

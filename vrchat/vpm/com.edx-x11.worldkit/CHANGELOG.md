@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 (2026-12-15)
+
+- Door Pair: the doors are modelled now, as in Harborlight Loft, instead of plain boxes: a walnut leaf with two raised panels and a generated grain, a painted frame and head, a brass handle and a brass plaque. One shared mesh with three materials, lightmap UVs included. The clickable area and the Arrive points are unchanged.
+
 ## 1.0.4 (2026-12-15)
 
 - Welcome Guide: the open tab and the mirrors' current setting light up instead of greying out; headings are rose, and the "Don't show when I arrive" label is readable size.
