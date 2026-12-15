@@ -1,6 +1,6 @@
 {
   "pages": "https://seeds.etworks.xyz",
-  "listingName": "E_DX: Udon Core, Studio, Atmos, BaaBucks, Punked, Weathered, Blocks & Cel, World Kit, World Tools and RBI Seed Board",
+  "listingName": "E_DX: Udon Core, Studio, Atmos, BaaBucks, Punked, Weathered, Blocks & Cel, World Kit, World Tools, Terrain and RBI Seed Board",
   "listingId": "xyz.etworks.seeds.vpm",
   "alsoList": [],
   "packages": [
@@ -53,6 +53,11 @@
       "name": "com.edx-x11.blocks",
       "folder": "Blocks",
       "unitypackage": "RBI-Blocks-and-Cel.unitypackage"
+    },
+    {
+      "name": "com.edx-x11.terrain",
+      "folder": "Terrain",
+      "unitypackage": "RBI-Terrain.unitypackage"
     }
   ],
   "unity": "2022.3.22f1"

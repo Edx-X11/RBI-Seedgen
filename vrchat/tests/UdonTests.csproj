@@ -15,6 +15,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="UnityStub.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Studio/Editor/StudioMath.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Terrain/Editor/TerrainRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Studio/Runtime/ColorRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXNoise.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Core/Runtime/EDXHash.cs" />

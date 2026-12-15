@@ -43,6 +43,7 @@ internal static class Program
         Run("No-repeat tiling: hexagon cells and weights", Hex);
         Run("Daylight: the sun, summer time, colours", Daylight);
         Run("Looks, window light, ticker and toasts", AtmosExtras);
+        Run("Terrain: reading .rbiterrain packages, heightmaps, ground cover, roofs", TerrainImport);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -957,5 +958,93 @@ internal static class Program
             Check(Math.Abs(back[0] - px) < 0.0011f && Math.Abs(back[1] - py) < 0.0011f && Math.Abs(back[2] - pz) < 0.0011f, "position back to the millimetre");
             Check(Math.Abs(back[3] - q.X) < 0.0002f && Math.Abs(back[6] - q.W) < 0.0002f, "rotation back closely");
         }
+    }
+
+    // A small package built the way RBI Terrain's Exports.java writes one: 4 x 3 cells of 10 m, north row first.
+    private static byte[] TestPackage(string terrainJson = null)
+    {
+        var ms = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+        {
+            void Put(string name, byte[] data) { using (var s = zip.CreateEntry(name).Open()) s.Write(data, 0, data.Length); }
+            Put("terrain.json", Encoding.UTF8.GetBytes(terrainJson ?? "{\"format\":\"rbi-terrain\",\"version\":1,\"name\":\"Test \\u00e9 place\",\"box\":[55.98,-4.6,55.99,-4.58],\"centre\":[55.985,-4.59],\"cellMetres\":10.0,\"width\":4,\"height\":3,\"minHeight\":0.0,\"maxHeight\":110.0,\"landcover\":{\"0\":\"grass\"},\"credits\":[\"x\"]}"));
+            var h = new List<byte>();
+            // rows north to south: 100..103, 50..53, 0..3 (plus 7 on the last cell, so the max is 110)
+            float[] heights = { 100, 101, 102, 103, 50, 51, 52, 53, 0, 1, 2, 110 };
+            foreach (float f in heights) h.AddRange(BitConverter.GetBytes(f));
+            Put("heights.f32", h.ToArray());
+            Put("landcover.u8", new byte[] { 2, 2, 0, 0, 1, 1, 11, 0, 1, 1, 4, 12 });
+            Put("features.json", Encoding.UTF8.GetBytes("{\"buildings\":[{\"ring\":[0,0,6,0,6,4,3,7,0,4,0,0],\"height\":9.5,\"levels\":3,\"type\":\"house\",\"ground\":51.5},{\"ring\":[0,0,1,0],\"height\":3,\"ground\":0}],\"ways\":[{\"line\":[-20,0,20,0],\"kind\":\"road\",\"type\":\"primary\",\"width\":7.5,\"name\":\"A82\",\"bridge\":true}]}"));
+            Put("CREDITS.txt", Encoding.UTF8.GetBytes("Map data (c) OpenStreetMap contributors\n"));
+        }
+        return ms.ToArray();
+    }
+
+    private static void TerrainImport()
+    {
+        var p = RBI.TerrainImport.TerrainRules.Read(TestPackage());
+        Check(p.name == "Test \u00e9 place", "name, with a \\u escape");
+        Check(p.width == 4 && p.height == 3 && Math.Abs(p.cellMetres - 10) < 1e-9, "size");
+        Check(p.WidthMetres == 40f && p.DepthMetres == 30f, "extent in metres");
+        Check(p.heights[0] == 100f && p.heights[11] == 110f, "heights read little-endian, north row first");
+        Check(p.buildings.Count == 1, "a two-point 'building' is dropped");
+        Check(p.buildings[0].height == 9.5f && p.buildings[0].ground == 51.5f && p.buildings[0].type == "house", "building fields");
+        Check(p.ways.Count == 1 && p.ways[0].bridge && p.ways[0].name == "A82" && p.ways[0].width == 7.5f, "way fields");
+        Check(p.credits.Contains("OpenStreetMap"), "credits kept");
+
+        Check(RBI.TerrainImport.TerrainRules.HeightmapSize(4, 3, 2049) == 33, "small grids get the smallest heightmap");
+        Check(RBI.TerrainImport.TerrainRules.HeightmapSize(912, 1961, 2049) == 2049, "Loch Lomond fits 2049");
+        Check(RBI.TerrainImport.TerrainRules.HeightmapSize(1500, 1500, 1025) == 1025, "the cap holds");
+        Check(RBI.TerrainImport.TerrainRules.HeightmapSize(1000, 600, 4097) == 1025, "1000 cells need 1025");
+
+        var u = RBI.TerrainImport.TerrainRules.UnityHeights(p, 33);
+        Check(Math.Abs(u[0, 0] - 0f) < 1e-5, "Unity's [0,0] is the south-west corner");
+        Check(Math.Abs(u[32, 0] - 100f / 110f) < 1e-5, "the top row is the north edge");
+        Check(Math.Abs(u[32, 32] - 103f / 110f) < 1e-5, "north-east corner");
+        Check(Math.Abs(u[0, 32] - 1f) < 1e-5, "south-east corner is the highest point");
+        Check(Math.Abs(u[16, 0] - 50f / 110f) < 1e-5, "middle row");
+        Check(Math.Abs(RBI.TerrainImport.TerrainRules.GroundAt(p, -15, 10) - 100f) < 1e-4, "ground at the north-west cell centre");
+        Check(Math.Abs(RBI.TerrainImport.TerrainRules.GroundAt(p, -15, 0) - 50f) < 1e-4, "ground at the middle row");
+
+        var a = RBI.TerrainImport.TerrainRules.Alphamaps(p, 4);
+        bool sums = true;
+        for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++) { float t = 0; for (int l = 0; l < 8; l++) t += a[z, x, l]; if (Math.Abs(t - 1) > 1e-5) sums = false; }
+        Check(sums, "every ground-cover texel adds up to 1");
+        Check(a[3, 0, 2] > 0.99f, "woods in the north-west");
+        Check(a[0, 0, 1] > 0.99f, "water in the south-west");
+        Check(a[0, 3, 4] > 0.99f, "town (a building) in the south-east");
+        Check(RBI.TerrainImport.TerrainRules.LayerOf(11) == 7 && RBI.TerrainImport.TerrainRules.LayerOf(14) == 7 && RBI.TerrainImport.TerrainRules.LayerOf(13) == 7, "roads, paths and rails share a layer");
+        Check(RBI.TerrainImport.TerrainRules.LayerOf(6) == 0 && RBI.TerrainImport.TerrainRules.LayerOf(99) == 0, "parks and unknown codes are grass");
+        Check(RBI.TerrainImport.TerrainRules.LayerNames.Length == RBI.TerrainImport.TerrainRules.Layers && RBI.TerrainImport.TerrainRules.LayerColours.Length == RBI.TerrainImport.TerrainRules.Layers, "a name and colour per layer");
+        Check(RBI.TerrainImport.TerrainRules.WaterLevel(p) == 50f, "water level is the middle water cell");
+
+        // roofs: a house shape (concave-free pentagon) and an L shape (concave), both windings
+        foreach (var ring in new[] { p.buildings[0].ring, new double[] { 0, 0, 4, 0, 4, 1, 1, 1, 1, 4, 0, 4 }, new double[] { 0, 4, 1, 4, 1, 1, 4, 1, 4, 0, 0, 0 } })
+        {
+            var pts = RBI.TerrainImport.TerrainRules.Points(ring);
+            var tris = RBI.TerrainImport.TerrainRules.Triangulate(ring);
+            double area = 0;
+            bool upward = true;
+            for (int i = 0; i < tris.Count; i += 3)
+            {
+                var A = pts[tris[i]]; var B = pts[tris[i + 1]]; var C = pts[tris[i + 2]];
+                double cr = ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) / 2;
+                if (cr < -1e-9) upward = false;
+                area += cr;
+            }
+            Check(tris.Count == (pts.Count - 2) * 3, "a roof has n - 2 triangles");
+            Check(Math.Abs(area - Math.Abs(RBI.TerrainImport.TerrainRules.Area(pts))) < 1e-6, "the roof covers the footprint exactly");
+            Check(upward, "every roof triangle winds the same way");
+        }
+
+        bool refused = false;
+        try { RBI.TerrainImport.TerrainRules.Read(TestPackage("{\"format\":\"something else\"}")); } catch (InvalidDataException) { refused = true; }
+        Check(refused, "a zip that isn't an RBI Terrain package is refused");
+        refused = false;
+        try { RBI.TerrainImport.TerrainRules.Read(TestPackage("{\"format\":\"rbi-terrain\",\"version\":2,\"width\":4,\"height\":3,\"cellMetres\":10}")); } catch (InvalidDataException e) { refused = e.Message.Contains("version 2"); }
+        Check(refused, "a newer format says to update");
+        var j = RBI.TerrainImport.Json.Parse("{\"a\":[1,-2.5e1,true,null,\"x\\\"y\"],\"b\":{}}") as Dictionary<string, object>;
+        var arr = (List<object>)j["a"];
+        Check((double)arr[1] == -25.0 && (bool)arr[2] && arr[3] == null && (string)arr[4] == "x\"y", "JSON numbers, literals and escapes");
     }
 }

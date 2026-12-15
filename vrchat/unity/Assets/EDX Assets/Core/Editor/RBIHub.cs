@@ -45,6 +45,7 @@ namespace RBI.Core
             new Pack("World Kit", "World Kit", "RBI.WorldKit", "com.edx-x11.worldkit", "27 ready pieces from the cosy world: doors, welcome guide, night mode, guestbook, tip jar, mirrors, lamps, seats and more.", Wiki + "World-Kit", EDXUIKit.Lilac),
             new Pack("World Tools", "World Tools", "RBI.WorldTools", "com.edx-x11.worldtools", "Editor helpers: LOD generator and fixer, room builder, light probe grid and a texture painter.", Wiki + "World-Tools", EDXUIKit.Blush),
             new Pack("Studio", "Studio", "RBI.Studio", "com.edx-x11.studio", "Toon, glass, water and vape shaders, a matcap maker, a normal-map maker and a synced paint tool.", Wiki + "Studio", EDXUIKit.Red),
+            new Pack("Terrain", "Terrain", "RBI.TerrainImport", "com.edx-x11.terrain", "Real places from open map data: the hills, woods, roads, lochs and buildings of anywhere, as a Unity terrain.", Wiki + "Terrain", new Color32(0x7F, 0xA6, 0x5A, 0xFF)),
             new Pack("Seed Board", "Seed Board", "RBI.Seeds", "com.edx-x11.seedboard", "The Minecraft seed of the day on a board in your world, with phrase and random seeds to share.", Wiki + "Seed-Board", EDXUIKit.Green),
         };
 
