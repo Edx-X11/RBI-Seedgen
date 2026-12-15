@@ -113,6 +113,34 @@ def registry_package(name, version):
     return dest
 
 
+def unity_dependencies(roots, builtin_dir):
+    """The Unity registry packages the SDK asks for (Timeline, Cinemachine, Post Processing, XR Management...),
+    and theirs in turn. Built-in modules and packages Unity ships inside the editor are skipped."""
+    builtin = set(os.listdir(builtin_dir)) if os.path.isdir(builtin_dir) else set()
+    queue, done, dirs = list(roots), set(), []
+    while queue:
+        root = queue.pop()
+        for pj in glob.glob(os.path.join(root, "**", "package.json"), recursive=True)[:20]:
+            try:
+                deps = json.load(open(pj, encoding="utf-8")).get("dependencies", {})
+            except Exception:
+                continue
+            for name, ver in deps.items():
+                if not name.startswith("com.unity.") or name.startswith("com.unity.modules.") or name in builtin:
+                    continue
+                if name in done:
+                    continue
+                done.add(name)
+                try:
+                    d = registry_package(name, ver)
+                except Exception as e:
+                    log("  note: couldn't fetch %s %s (%s)" % (name, ver, e))
+                    continue
+                dirs.append(d)
+                queue.append(d)
+    return dirs
+
+
 def other_repos():
     roots = []
     for url in TOOL.get("compileWith", []):
@@ -267,6 +295,9 @@ def main():
     sdk_dirs, sdk_versions = vrchat_refs()
     tmp = registry_package("com.unity.textmeshpro", "3.0.6")
     nunit = registry_package("com.unity.ext.nunit", "2.0.3")
+    deps = unity_dependencies(sdk_dirs, os.path.join(data, "Resources", "PackageManager", "BuiltInPackages"))
+    if deps:
+        log("Unity packages the SDK needs: %s" % ", ".join(sorted(os.path.basename(d) for d in deps)))
     ugui = os.path.join(data, "Resources", "PackageManager", "BuiltInPackages", "com.unity.ugui")
     log("VRChat SDK %s, Unity %s" % (sdk_versions.get("com.vrchat.worlds"), UNITY))
 
@@ -275,6 +306,10 @@ def main():
     # .NET Framework (most precompiled plugins) resolve mscorlib, System and friends.
     netstd = glob.glob(os.path.join(data, "NetStandard", "ref", "2.1.0", "netstandard.dll"))
     framework = netstd + sorted(glob.glob(os.path.join(data, "NetStandard", "compat", "2.1.0", "shims", "netfx", "*.dll")))
+    # System.Memory and friends: Roslyn (UdonSharp's compiler) was built against these separate assemblies.
+    framework += sorted(glob.glob(os.path.join(data, "NetStandard", "compat", "2.1.0", "shims", "netstandard", "*.dll")))
+    framework += [p for p in glob.glob(os.path.join(data, "NetStandard", "Extensions", "2.0.0", "*.dll"))
+                  if os.path.basename(p) not in {os.path.basename(f) for f in framework}]
     if not netstd:
         sys.exit("netstandard.dll for .NET Standard 2.1 isn't in the Unity download")
     managed = os.path.join(data, "Managed")
@@ -291,9 +326,9 @@ def main():
         if os.path.basename(p) in facades:
             log("  %s: %d KB (%s)" % (os.path.relpath(p, data), os.path.getsize(p) // 1024, "left out" if big(p) else "used"))
 
-    upstream_roots = sdk_dirs + [tmp, ugui]
+    upstream_roots = sdk_dirs + [tmp, ugui] + deps
     up_asms, up_guids, _ = collect(upstream_roots, False)
-    plugins = [p for p in plugin_dlls(sdk_dirs + [nunit]) if is_managed(p)]
+    plugins = [p for p in plugin_dlls(sdk_dirs + [nunit] + deps) if is_managed(p)]
     # VRChat ships editor and player builds of some DLLs (VRCCore-Editor, VRCCore-Standalone): the editor sees only one.
     stems = {os.path.basename(p) for p in plugins}
     plugins = [p for p in plugins if not (os.path.basename(p).endswith("-Standalone.dll")
@@ -328,6 +363,7 @@ def main():
         visit(a)
 
     present = {"com.unity.ugui", "com.unity.textmeshpro", "com.vrchat.base", "com.vrchat.worlds", "Unity"}
+    present |= {os.path.basename(d).rsplit("-", 1)[0] for d in deps}
 
     def wanted(a):
         if not a.sources or "Test" in a.name or "UNITY_INCLUDE_TESTS" in a.constraints:
