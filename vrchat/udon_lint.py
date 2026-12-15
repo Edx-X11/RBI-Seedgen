@@ -53,6 +53,35 @@ def runtime_files():
                 yield os.path.join(dirpath, f)
 
 
+def hiding():
+    """UdonSharp can't let a subclass hide a method its base class has (HIDING): Start in both, for example.
+    The base must not have it, or the base marks it virtual and the subclass override."""
+    classes = {}
+    for path in runtime_files():
+        code = strip(open(path, encoding="utf-8").read())
+        for m in re.finditer(r"class\s+(\w+)\s*:\s*(\w+)", code):
+            body = code[m.end():]
+            methods = {}
+            for mm in re.finditer(r"(public|private|protected|internal)?\s*((?:static|virtual|override|abstract|new)\s+)*\w[\w<>\[\]]*\s+(\w+)\s*\(", body):
+                mods = mm.group(0)
+                if " static " in " " + mods + " ":
+                    continue
+                methods[mm.group(3)] = ("override" in mods, "virtual" in mods or "abstract" in mods)
+            classes[m.group(1)] = (m.group(2), methods, os.path.relpath(path, HERE))
+    out = []
+    for name, (base, methods, rel) in classes.items():
+        seen = set()
+        b = base
+        while b in classes and b not in seen:
+            seen.add(b)
+            bmethods = classes[b][1]
+            for meth, (over, _) in methods.items():
+                if meth in bmethods and not over and meth not in ("ToString",):
+                    out.append("%s: %s.%s() hides %s.%s(); UdonSharp can't compile that (make the base one virtual and override it, or drop it)" % (rel, name, meth, b, meth))
+            b = classes[b][0]
+    return out
+
+
 def main():
     problems = []
     publics = {}
@@ -113,6 +142,7 @@ def main():
             for name in sorted(wired):
                 if name not in publics.get(tool, set()) and name not in publics.get("Core", set()):
                     problems.append("%s: wires \"%s\" but no script in %s has public void %s()" % (os.path.relpath(path, HERE), name, tool, name))
+    problems += hiding()
     for p in problems:
         print(p)
     count = sum(1 for _ in runtime_files())

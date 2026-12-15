@@ -54,5 +54,6 @@
       "folder": "Blocks",
       "unitypackage": "RBI-Blocks-and-Cel.unitypackage"
     }
-  ]
+  ],
+  "unity": "2022.3.22f1"
 }
