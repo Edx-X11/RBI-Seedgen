@@ -37,6 +37,8 @@ internal static class Program
         Run("BaaBucks: streaks, bonuses, sips and caps (dates checked against .NET)", BaaBucks);
         Run("Baa Gacha: odds, pity, prizes, refunds and the collection", Gacha);
         Run("Punked: ad timing, lit windows by the hour, neon warm-up", Punked);
+        Run("Weathered: age, coverage, time-lapse", Weathered);
+        Run("Workshop: grid snapping, turning, overlaps, saves", Workshop);
         Console.WriteLine();
         Console.WriteLine(_failures == 0 ? $"All {_checks} checks passed." : $"{_failures} of {_checks} checks FAILED.");
         return _failures == 0 ? 0 : 1;
@@ -592,6 +594,81 @@ internal static class Program
         Check(RBI.BaaBucks.GachaRules.Complete(mask, 12) && RBI.BaaBucks.GachaRules.Count(mask, 12) == 12, "twelve of twelve is complete");
         Check(RBI.BaaBucks.GachaRules.With(0, 31) == 0 && !RBI.BaaBucks.GachaRules.Has(-1, 31), "prize 32 doesn't fit and is ignored");
         Check(RBI.BaaBucks.GachaRules.DuplicateRefund(2, new[] { 1, 2, 9 }, 5) == 5 && RBI.BaaBucks.GachaRules.DuplicateRefund(0, new[] { 1, 2, 4 }, 5) == 1 && RBI.BaaBucks.GachaRules.DuplicateRefund(7, new[] { 1 }, 5) == 0, "refunds by tier, capped at the spin cost");
+    }
+
+    private static void Weathered()
+    {
+        Check(RBI.Weathered.WeatheredRules.Age(0.4f, 0.3f, 1f) == 0.7f || Math.Abs(RBI.Weathered.WeatheredRules.Age(0.4f, 0.3f, 1f) - 0.7f) < 1e-6f, "shift adds when following");
+        Check(RBI.Weathered.WeatheredRules.Age(0.4f, 0.3f, 0f) == 0.4f, "materials that don't follow keep their age");
+        Check(RBI.Weathered.WeatheredRules.Age(0.9f, 0.5f, 1f) == 1f && RBI.Weathered.WeatheredRules.Age(0.1f, -0.5f, 1f) == 0f, "age stays 0 to 1");
+        float prev = 0f;
+        for (int i = 0; i <= 1000; i++)
+        {
+            float a = i / 1000f, c = RBI.Weathered.WeatheredRules.Coverage(a, 0.2f, 0.8f);
+            Check(c >= prev - 1e-6f && c >= 0f && c <= 1f, "coverage only grows with age at " + a);
+            prev = c;
+        }
+        Check(RBI.Weathered.WeatheredRules.Coverage(0.2f, 0.2f, 0.8f) == 0f && RBI.Weathered.WeatheredRules.Coverage(0.8f, 0.2f, 0.8f) == 1f, "coverage starts and ends where asked");
+        Check(Math.Abs(RBI.Weathered.WeatheredRules.Coverage(0.5f, 0.2f, 0.8f) - 0.5f) < 1e-5f, "coverage is half way in the middle");
+        Check(RBI.Weathered.WeatheredRules.Coverage(0.5f, 0.5f, 0.5f) == 0f && RBI.Weathered.WeatheredRules.Coverage(0.51f, 0.5f, 0.5f) == 1f, "a zero-width layer switches cleanly");
+        for (int o = 0; o <= 10; o++) for (int g = 0; g <= 10; g++)
+        {
+            float own = o / 10f, target = g / 10f;
+            Check(Math.Abs(RBI.Weathered.WeatheredRules.Age(own, RBI.Weathered.WeatheredRules.ShiftFor(own, target), 1f) - target) < 1e-5f, "the controller's shift lands on the age it wants");
+        }
+        Check(Math.Abs(RBI.Weathered.WeatheredRules.TimeLapse(0.2f, 0.1f, 3.0, false) - 0.5f) < 1e-5f, "time-lapse ages by the hour");
+        Check(RBI.Weathered.WeatheredRules.TimeLapse(0.5f, 0.1f, 100.0, false) == 1f, "time-lapse stops at derelict");
+        float l = RBI.Weathered.WeatheredRules.TimeLapse(0.5f, 0.1f, 7.0, true);
+        Check(Math.Abs(l - 0.2f) < 1e-4f, "looping time-lapse wraps round (" + l + ")");
+        Check(RBI.Weathered.WeatheredRules.Describe(0f) == "Brand new" && RBI.Weathered.WeatheredRules.Describe(1f) == "Derelict", "words for the ages");
+        Check(RBI.Weathered.WeatheredRules.Step(0.95f, 1, 0.1f) == 1f && RBI.Weathered.WeatheredRules.Step(0.05f, -1, 0.1f) == 0f, "buttons stop at the ends");
+    }
+
+    private static void Workshop()
+    {
+        const int W = 12, D = 10; const float S = 0.5f;
+        Check(RBI.Weathered.WorkshopRules.CellOf(0.1f, 0.1f, S, W, D) == 0, "the corner cell");
+        Check(RBI.Weathered.WorkshopRules.CellOf(5.99f, 4.99f, S, W, D) == W * D - 1, "the far cell");
+        Check(RBI.Weathered.WorkshopRules.CellOf(-0.01f, 1f, S, W, D) == -1 && RBI.Weathered.WorkshopRules.CellOf(6f, 1f, S, W, D) == -1, "off the floor");
+        Check(RBI.Weathered.WorkshopRules.CellOf(1f, 1f, 0f, W, D) == -1, "no cell size, no cell");
+        for (int rot = -4; rot < 8; rot++)
+        {
+            int fw = RBI.Weathered.WorkshopRules.FootW(2, 1, rot), fd = RBI.Weathered.WorkshopRules.FootD(2, 1, rot);
+            Check(fw * fd == 2 && (((rot & 1) == 0) ? fw == 2 : fw == 1), "turning swaps the footprint at " + rot);
+        }
+        for (int cell = 0; cell < W * D; cell++)
+        {
+            int f = RBI.Weathered.WorkshopRules.Fit(cell, 3, 2, W, D);
+            Check(f >= 0 && f % W + 3 <= W && f / W + 2 <= D, "fitted pieces stay on the floor");
+            Check(f % W <= cell % W && f / W <= cell / W, "fitting only moves back, never further away");
+            for (int rot = 0; rot < 4; rot++)
+            {
+                int p = RBI.Weathered.WorkshopRules.Pack(cell, rot);
+                Check(RBI.Weathered.WorkshopRules.CellOfPacked(p) == cell && RBI.Weathered.WorkshopRules.RotOfPacked(p) == rot, "pack and unpack");
+            }
+        }
+        Check(RBI.Weathered.WorkshopRules.Fit(0, 13, 1, W, D) == -1, "too big for the floor");
+        Check(RBI.Weathered.WorkshopRules.Pack(-1, 2) == RBI.Weathered.WorkshopRules.Unplaced && RBI.Weathered.WorkshopRules.CellOfPacked(-1) == -1, "unplaced stays unplaced");
+        // Overlap against a brute-force cell check, every pair of small footprints on a small floor.
+        int w = 5, d = 4;
+        for (int a = 0; a < w * d; a++) for (int b = 0; b < w * d; b++)
+            for (int fa = 1; fa <= 2; fa++) for (int fb = 1; fb <= 2; fb++)
+            {
+                int ca = RBI.Weathered.WorkshopRules.Fit(a, fa, 3 - fa, w, d), cb = RBI.Weathered.WorkshopRules.Fit(b, fb, fb, w, d);
+                bool brute = false;
+                for (int x = 0; x < fa && !brute; x++) for (int z = 0; z < 3 - fa && !brute; z++)
+                    for (int x2 = 0; x2 < fb; x2++) for (int z2 = 0; z2 < fb; z2++)
+                        if (ca % w + x == cb % w + x2 && ca / w + z == cb / w + z2) brute = true;
+                Check(RBI.Weathered.WorkshopRules.Overlaps(ca, fa, 3 - fa, cb, fb, fb, w) == brute, "overlap matches a cell-by-cell check");
+            }
+        Check(!RBI.Weathered.WorkshopRules.Overlaps(-1, 1, 1, 0, 1, 1, W), "a piece on the shelf blocks nothing");
+        for (int cell = 0; cell < W * D; cell++)
+        {
+            var c = RBI.Weathered.WorkshopRules.Centre(cell, 2, 2, S, W);
+            Check(RBI.Weathered.WorkshopRules.CornerFor(c.x, c.z, 2, 2, S, W, D) == cell || cell % W == W - 1 || cell / W == D - 1, "dropping at a piece's centre finds its corner again");
+        }
+        Check(RBI.Weathered.WorkshopRules.QuarterOf(0f) == 0 && RBI.Weathered.WorkshopRules.QuarterOf(89f) == 1 && RBI.Weathered.WorkshopRules.QuarterOf(-90f) == 3 && RBI.Weathered.WorkshopRules.QuarterOf(359f) == 0 && RBI.Weathered.WorkshopRules.QuarterOf(181f) == 2, "nearest quarter turn");
+        Check(RBI.Weathered.WorkshopRules.EntriesIn("") == 0 && RBI.Weathered.WorkshopRules.EntriesIn(null) == 0 && RBI.Weathered.WorkshopRules.EntriesIn("4,-1,9") == 3, "counting saved pieces");
     }
 
     private static void Punked()

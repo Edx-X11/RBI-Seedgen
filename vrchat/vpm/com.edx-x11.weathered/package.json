@@ -1,0 +1,15 @@
+{
+  "name": "com.edx-x11.weathered",
+  "displayName": "RBI Weathered",
+  "version": "1.0.0",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.weathered-1.0.0.zip",
+  "unity": "2022.3",
+  "description": "Make VRChat worlds look lived in, by E_DX: paint that chips off the edges and shows rusting metal or bare wood underneath, rust streaks, grime in the creases, plaster peeling off brick with damp tide marks, and chalky sun-faded retro enamel. One Age slider takes a material from new to derelict, and an in-world Age Controller ages the whole world at once, synced and remembered. Also the Workshop: a build mode where players arrange furniture on a grid, saved between visits. Edge wear baker included. Find it under EDX Assets > Weathered.",
+  "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
+  "license": "MIT",
+  "licensesUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Edx-X11/RBI-Seedgen/wiki/Weathered",
+  "changelogUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/vrchat/vpm/com.edx-x11.weathered/CHANGELOG.md",
+  "keywords": ["vrchat", "udon", "shader", "weathering", "rust", "peeling paint", "grime", "enamel", "build mode", "furniture", "persistence"],
+  "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4", "com.edx-x11.udoncore": ">=1.0.0" }
+}
