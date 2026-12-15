@@ -9,7 +9,7 @@
 //                  (from E_DX Udon Core's daily seed). Nothing is synced; everyone works it out the same.
 //
 // Shaders read the weather through global values (EDX Wet Ground, foliage, your own): _Udon_RBIWetness,
-// _Udon_RBIRain, _Udon_RBISnow, _Udon_RBIWind, _Udon_RBIFog and _Udon_RBIFlash, each 0 to 1.
+// _Udon_RBIRain, _Udon_RBISnow, _Udon_RBIWind, _Udon_RBIFog, _Udon_RBIFlash and _Udon_RBIClouds, each 0 to 1.
 // Listeners get _OnWeatherChanged and _OnLightning. Indoors (RBI Indoor Zone) the rain stops falling on you and sounds
 // are muffled.
 using UdonSharp;
@@ -64,7 +64,7 @@ namespace RBI.Atmos
         private bool _fogWas;
         private Color _fogColourBase;
         private MaterialPropertyBlock _block;
-        private int _idWet, _idRain, _idSnow, _idWind, _idFog, _idFlash;
+        private int _idWet, _idRain, _idSnow, _idWind, _idFog, _idFlash, _idClouds;
         private float _flash, _nextBolt = 8f, _thunderAt = -1f;
         private int _shownWeather = -1;
         private int[] _day;
@@ -79,6 +79,7 @@ namespace RBI.Atmos
             _idWind = VRCShader.PropertyToID("_Udon_RBIWind");
             _idFog = VRCShader.PropertyToID("_Udon_RBIFog");
             _idFlash = VRCShader.PropertyToID("_Udon_RBIFlash");
+            _idClouds = VRCShader.PropertyToID("_Udon_RBIClouds");
             if (sun != null) _sunIntensity = sun.intensity;
             _fogWas = RenderSettings.fog;
             _fogBase = RenderSettings.fogDensity;
@@ -193,6 +194,7 @@ namespace RBI.Atmos
             VRCShader.SetGlobalFloat(_idWind, wind);
             VRCShader.SetGlobalFloat(_idFog, fog);
             VRCShader.SetGlobalFloat(_idFlash, flash);
+            VRCShader.SetGlobalFloat(_idClouds, amounts[WeatherRules.Clouds]);
 
             if (precipitation != null)
             {
@@ -222,6 +224,21 @@ namespace RBI.Atmos
                 Color tint = Color.Lerp(fogColour, neonFogColour, amounts[WeatherRules.Neon]);
                 RenderSettings.fogColor = Color.Lerp(_fogColourBase, tint, Mathf.Clamp01(fog * 1.5f)) + Color.white * flash * 0.25f;
             }
+        }
+
+        /// The sun strength, fog colour and fog density the weather works from. RBI Daylight sets these as the day
+        /// moves, and the weather still dims the sun under cloud and thickens the fog on top.
+        public void _SetBase(float sunIntensity, Color fogColour, float fogDensity)
+        {
+            _sunIntensity = sunIntensity;
+            _fogColourBase = fogColour;
+            _fogBase = fogDensity;
+        }
+
+        /// How cloudy, wet and so on it is now (see WeatherRules channels).
+        public float _Amount(int channel)
+        {
+            return channel >= 0 && channel < amounts.Length ? amounts[channel] : 0f;
         }
 
         /// The name of the weather now (or fading in).

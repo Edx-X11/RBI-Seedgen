@@ -31,6 +31,10 @@
     <Compile Include="../unity/Assets/EDX Assets/Weathered/Runtime/WorkshopRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Blocks/Runtime/VoxelRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Blocks/Runtime/HexTiling.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Atmos/Runtime/DaylightRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Atmos/Runtime/LookRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Atmos/Runtime/WindowLightRules.cs" />
+    <Compile Include="../unity/Assets/EDX Assets/Atmos/Runtime/FeedRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedRules.cs" />
     <Compile Include="../unity/Assets/EDX Assets/Seed Board/SeedWords.cs" />
   </ItemGroup>

@@ -1,15 +1,40 @@
 {
   "name": "com.edx-x11.atmos",
   "displayName": "RBI Atmos",
-  "version": "1.0.0",
-  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.atmos-1.0.0.zip",
+  "version": "1.1.0",
+  "url": "https://seeds.etworks.xyz/vpm/com.edx-x11.atmos-1.1.0.zip",
   "unity": "2022.3",
-  "description": "Weather for VRChat worlds by E_DX: clear, cloudy, drizzle, rain, storm with lightning and thunder, fog, snow and neon rain, fading from one to the next. Minecraft-style rain and snow around each player, wet ground with puddles and ripples, snow that settles, indoor zones that keep rooms dry, sounds made from scratch, and a panel to pick the weather (synced) or a daily schedule shared by every instance. Find it under EDX Assets > Atmos.",
-  "author": { "name": "Maddie/Matta (E_DX)", "url": "https://maddie.etworks.xyz/" },
+  "description": "Weather, daylight and sky for VRChat worlds, by E_DX. Eight weathers that fade into each other (rain, storms with lightning, snow, fog, neon rain), a sun that follows the real sky for your latitude (a day cycle, real time, or real time shared by everyone with summer time), a sky with drifting clouds and stars, baked lighting that changes with the time of day (save a day and a night bake, Unity or Bakery, and they blend), moving sunlight through windows in baked rooms, moods like Rainy night and Neon noir, plants that sway and bend round players, rain on the lens, a scrolling LED ticker and pop-up notices. Find it under EDX Assets > Atmos.",
+  "author": {
+    "name": "Maddie/Matta (E_DX)",
+    "url": "https://maddie.etworks.xyz/"
+  },
   "license": "MIT",
   "licensesUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/LICENSE",
   "documentationUrl": "https://github.com/Edx-X11/RBI-Seedgen/wiki/Atmos",
   "changelogUrl": "https://github.com/Edx-X11/RBI-Seedgen/blob/main/vrchat/vpm/com.edx-x11.atmos/CHANGELOG.md",
-  "keywords": ["vrchat", "udon", "udonsharp", "weather", "rain", "snow", "storm", "lightning", "fog", "shader"],
-  "vpmDependencies": { "com.vrchat.worlds": ">=3.10.4", "com.edx-x11.udoncore": ">=1.0.0" }
+  "keywords": [
+    "vrchat",
+    "udon",
+    "udonsharp",
+    "weather",
+    "rain",
+    "snow",
+    "storm",
+    "lightning",
+    "fog",
+    "shader",
+    "day night cycle",
+    "skybox",
+    "clouds",
+    "bakery",
+    "lightmap blending",
+    "foliage",
+    "ticker",
+    "notifications"
+  ],
+  "vpmDependencies": {
+    "com.vrchat.worlds": ">=3.10.4",
+    "com.edx-x11.udoncore": ">=1.0.0"
+  }
 }
