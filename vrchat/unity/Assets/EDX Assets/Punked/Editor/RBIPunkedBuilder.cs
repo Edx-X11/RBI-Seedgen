@@ -202,7 +202,7 @@ namespace RBI.Punked
                 broken = EditorGUILayout.Slider("Broken (stutters)", broken, 0f, 1f);
                 backboard = EditorGUILayout.Toggle("Backboard", backboard);
                 using (new EditorGUI.DisabledScope(!backboard)) boardColour = EditorGUILayout.ColorField("Backboard colour", boardColour);
-                who = EditorGUILayout.Popup(new GUIContent("Who can switch it", "Keepers are the names in the sign's Keepers list (or the instance owner if it's empty)."), who, Who);
+                who = EditorGUILayout.Popup(new GUIContent("Who can switch it", "Keepers: the instance owner, or the master when the owner isn't here."), who, Who);
                 onSurface = EditorGUILayout.Toggle(new GUIContent("Put it on the wall I'm looking at", "Places the sign where the middle of the Scene view meets a collider, facing out from it."), onSurface);
                 EditorGUILayout.Space();
                 if (GUILayout.Button("Make the sign", GUILayout.Height(30)))

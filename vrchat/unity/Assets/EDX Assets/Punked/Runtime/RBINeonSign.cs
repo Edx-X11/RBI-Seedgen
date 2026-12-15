@@ -21,9 +21,8 @@ namespace RBI.Punked
         public Light glowLight;
 
         public const int Everyone = 0, JustMe = 1, Keepers = 2;
-        [Tooltip("Everyone: a click switches it for the whole instance. Just me: only for whoever clicks. Keepers: only the names below (or the instance owner if empty) can switch it, for everyone.")]
+        [Tooltip("Everyone: a click switches it for the whole instance. Just me: only for whoever clicks. Keepers: only the instance owner (or the master when the owner isn't here) can switch it, for everyone. Not by name: names change, and someone else could take one.")]
         [Range(0, 2)] public int whoCanSwitch = JustMe;
-        public string[] keepers;
 
         [UdonSynced] [HideInInspector] public bool isOn = true;   // synced sign state
         private MaterialPropertyBlock _block;
@@ -61,9 +60,7 @@ namespace RBI.Punked
             if (whoCanSwitch == Everyone) return true;
             VRCPlayerApi me = Networking.LocalPlayer;
             if (!Utilities.IsValid(me)) return false;
-            if (keepers == null || keepers.Length == 0) return me.isInstanceOwner || me.isMaster;
-            for (int i = 0; i < keepers.Length; i++) if (keepers[i] == me.displayName) return true;
-            return false;
+            return me.isInstanceOwner || me.isMaster;
         }
 
         private void Set(bool on)

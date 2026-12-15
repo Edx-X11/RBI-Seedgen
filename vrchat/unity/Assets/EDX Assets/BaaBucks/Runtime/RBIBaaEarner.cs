@@ -46,7 +46,7 @@ namespace RBI.BaaBucks
             _ready = true;
             // the wallet may restore after us: wait a moment so it's ready
             SendCustomEventDelayedSeconds(nameof(_Daily), 1f);
-            if (playtimeReward) SendCustomEventDelayedSeconds(nameof(_Playtime), playtimeSeconds);
+            if (playtimeReward) { SendCustomEventDelayedSeconds(nameof(_Playtime), playtimeSeconds); _watching = true; SendCustomEventDelayedSeconds(nameof(_Watch), 2f); }
         }
 
         public void _Daily()
@@ -81,26 +81,32 @@ namespace RBI.BaaBucks
             // Only pays if you've been around: moved or looked about since last time (not standing AFK).
             if (_active && wallet._Add(playtimeAmount)) Say("+" + wallet._Format(playtimeAmount) + " for hanging out");
             _active = false;
+            if (!_watching) { _watching = true; SendCustomEventDelayedSeconds(nameof(_Watch), 2f); }
             SendCustomEventDelayedSeconds(nameof(_Playtime), playtimeSeconds);
         }
 
         private int _waits;
-        private bool _active;
+        private bool _active, _watching, _primed;
         private Vector3 _lastPos;
         private Quaternion _lastLook;
-        private float _nextLook;
 
-        private void Update()
+        /// Every 2 s while the playtime reward is waiting: has the player moved or looked around? (Not Update(): it
+        /// stops once they have, until the next reward.)
+        public void _Watch()
         {
-            if (_active || !playtimeReward || Time.time < _nextLook) return;
-            _nextLook = Time.time + 2f;
+            _watching = false;
+            if (_active || !playtimeReward) return;
             VRCPlayerApi me = Networking.LocalPlayer;
-            if (!Utilities.IsValid(me)) return;
-            Vector3 pos = me.GetPosition();
-            Quaternion look = me.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).rotation;
-            if (Vector3.Distance(pos, _lastPos) > 0.5f || Quaternion.Angle(look, _lastLook) > 15f) _active = true;
-            _lastPos = pos;
-            _lastLook = look;
+            if (Utilities.IsValid(me))
+            {
+                Vector3 pos = me.GetPosition();
+                Quaternion look = me.GetTrackingData(VRCPlayerApi.TrackingDataType.Head).rotation;
+                if (_primed && (Vector3.Distance(pos, _lastPos) > 0.5f || Quaternion.Angle(look, _lastLook) > 15f)) _active = true;
+                _primed = true;
+                _lastPos = pos;
+                _lastLook = look;
+            }
+            if (!_active) { _watching = true; SendCustomEventDelayedSeconds(nameof(_Watch), 2f); }
         }
 
         private void Say(string s)
