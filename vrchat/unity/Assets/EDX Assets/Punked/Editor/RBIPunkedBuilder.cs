@@ -137,6 +137,44 @@ namespace RBI.Punked
         }
 
         /// The street lamp: plinth and pole, a curved arm reaching 0.62 m out, the lantern and its glass. Floor at y 0.
+        /// The holo pillar's projector: a stepped plinth (sub-mesh 0) and its emitter ring (sub-mesh 1). Floor at y 0.
+        private static Mesh ProjectorMesh()
+        {
+            var plinth = new Mesh { name = "plinth" };
+            plinth.CombineMeshes(new[] {
+                new CombineInstance { mesh = Lathe("o", new[] { new Vector2(0.001f, 0f), new Vector2(0.8f, 0f), new Vector2(0.8f, 0.06f), new Vector2(0.76f, 0.1f),
+                                                                 new Vector2(0.74f, 0.14f), new Vector2(0.7f, 0.16f), new Vector2(0.66f, 0.16f) }, 48), transform = Matrix4x4.identity },
+                new CombineInstance { mesh = Lathe("i", new[] { new Vector2(0.55f, 0.16f), new Vector2(0.5f, 0.12f), new Vector2(0.001f, 0.12f) }, 48), transform = Matrix4x4.identity } }, true, true);
+            var ring = Lathe("r", new[] { new Vector2(0.66f, 0.161f), new Vector2(0.55f, 0.161f) }, 48);
+            var m = new Mesh { name = "RBI Holo Projector" };
+            m.CombineMeshes(new[] { new CombineInstance { mesh = plinth, transform = Matrix4x4.identity }, new CombineInstance { mesh = ring, transform = Matrix4x4.identity } }, false, true);
+            m.RecalculateBounds();
+            Unwrapping.GenerateSecondaryUVSet(m);
+            Object.DestroyImmediate(plinth); Object.DestroyImmediate(ring);
+            return m;
+        }
+
+        /// The neon sign's board trim: a brushed aluminium frame round the board and four stand-offs to the wall, built from
+        /// Unity's own cube (so the faces point out) and saved as one mesh.
+        private static Mesh BoardTrimMesh(float w, float h, float z, float depth)
+        {
+            Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            const float bar = 0.035f;
+            var parts = new List<CombineInstance>();
+            Action<Vector3, Vector3> box = (c, size) => parts.Add(new CombineInstance { mesh = cube, transform = Matrix4x4.TRS(c, Quaternion.identity, size) });
+            box(new Vector3(0f, (h + bar) * 0.5f, z), new Vector3(w + bar * 2f, bar, depth + 0.01f));
+            box(new Vector3(0f, -(h + bar) * 0.5f, z), new Vector3(w + bar * 2f, bar, depth + 0.01f));
+            box(new Vector3((w + bar) * 0.5f, 0f, z), new Vector3(bar, h, depth + 0.01f));
+            box(new Vector3(-(w + bar) * 0.5f, 0f, z), new Vector3(bar, h, depth + 0.01f));
+            foreach (float sx in new[] { -0.4f, 0.4f }) foreach (float sy in new[] { -0.35f, 0.35f })
+                box(new Vector3(sx * w, sy * h, z + depth * 0.5f + 0.04f), new Vector3(0.03f, 0.03f, 0.08f));
+            var m = new Mesh { name = "RBI Neon Board Trim " + w.ToString("0.00") + "x" + h.ToString("0.00") };
+            m.CombineMeshes(parts.ToArray(), true, true);
+            m.RecalculateBounds();
+            Unwrapping.GenerateSecondaryUVSet(m);
+            return m;
+        }
+
         private static Mesh LampMesh()
         {
             var metal = new List<CombineInstance>();
@@ -212,6 +250,17 @@ namespace RBI.Punked
                 baseRing.transform.SetParent(root.transform, false);
                 baseRing.transform.localScale = new Vector3(1.5f, 0.08f, 1.5f);
                 baseRing.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+                // The projector you see is turned, as in Harborlight Loft: a stepped dark-metal plinth with a glowing emitter ring.
+                // The cylinder keeps its collider but isn't drawn.
+                baseRing.GetComponent<Renderer>().enabled = false;
+                var proj = new GameObject("Projector Model");
+                proj.transform.SetParent(root.transform, false);
+                proj.AddComponent<MeshFilter>().sharedMesh = SaveMesh(ProjectorMesh());
+                Material dark = Mat("RBI Lamp Metal", "Standard");
+                dark.color = new Color(0.11f, 0.11f, 0.13f); dark.SetFloat("_Glossiness", 0.45f); dark.SetFloat("_Metallic", 0.6f);
+                Material ring = Mat("RBI Holo Emitter", "RBI/Punked/Neon");
+                ring.SetColor("_Colour", new Color(0.5f, 0.85f, 1f)); ring.SetFloat("_Intensity", 3f);
+                proj.AddComponent<MeshRenderer>().sharedMaterials = new[] { dark, ring };
                 var glow = new GameObject("Glow").AddComponent<Light>();
                 glow.transform.SetParent(root.transform, false);
                 glow.transform.localPosition = new Vector3(0f, 2f, 0f);
@@ -359,6 +408,18 @@ namespace RBI.Punked
                 {
                     // no board to see, but keep a collider to click
                     back.GetComponent<Renderer>().enabled = false;
+                }
+                else
+                {
+                    // A finished sign, as in Harborlight Loft: an aluminium frame round the board and stand-offs to the wall.
+                    Vector3 bs = back.transform.localScale;
+                    var trim = new GameObject("Board Trim");
+                    trim.transform.SetParent(root.transform, false);
+                    trim.transform.localPosition = new Vector3(back.transform.localPosition.x, back.transform.localPosition.y, 0f);
+                    trim.AddComponent<MeshFilter>().sharedMesh = SaveMesh(BoardTrimMesh(bs.x, bs.y, back.transform.localPosition.z, bs.z));
+                    Material alu = Mat("RBI Sign Aluminium", "Standard");
+                    alu.color = new Color(0.7f, 0.71f, 0.73f); alu.SetFloat("_Glossiness", 0.55f); alu.SetFloat("_Metallic", 0.85f);
+                    trim.AddComponent<MeshRenderer>().sharedMaterial = alu;
                 }
                 var light = new GameObject("Glow").AddComponent<Light>();
                 light.transform.SetParent(root.transform, false);

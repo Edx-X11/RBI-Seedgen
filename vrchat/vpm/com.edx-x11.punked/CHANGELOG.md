@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 (2026-12-16)
+
+- Holo Ad Pillar: the projector is turned now, as in Harborlight Loft: a stepped dark-metal plinth with a glowing cyan emitter ring. The old cylinder keeps its collider but isn't drawn.
+- Neon Sign: with a backboard, the board gets a brushed aluminium frame and four stand-offs to the wall, like a real shop sign.
+
 ## 1.0.6 (2026-12-16)
 
 - Street Lamp: modelled now, as in Harborlight Loft, instead of a cylinder and a box: a cast plinth, a tapering pole, a curved arm and a lantern with a glowing glass underneath, in one mesh with lightmap UVs and a pole collider. The light and the haze cone hang from the lantern.
