@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6 (2026-12-16)
+
+- Street Lamp: modelled now, as in Harborlight Loft, instead of a cylinder and a box: a cast plinth, a tapering pole, a curved arm and a lantern with a glowing glass underneath, in one mesh with lightmap UVs and a pole collider. The light and the haze cone hang from the lantern.
+
 ## 1.0.5 (2026-12-15)
 
 - Neon keeps its colour without bloom: bright pink no longer clips to white. Default brightness 2.2 and a softer core; a "Keep the colour without bloom" switch on the material (turn it off if your world has bloom).

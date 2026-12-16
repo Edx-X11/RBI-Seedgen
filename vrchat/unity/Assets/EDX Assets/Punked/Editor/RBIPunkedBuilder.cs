@@ -112,6 +112,66 @@ namespace RBI.Punked
             return c.SaveAlbedo(Gen, "RBI Holo Ads", TextureWrapMode.Clamp);
         }
 
+        /// A surface of revolution round +y from a profile (x = radius, y = height). Trace it with the outside on your right:
+        /// up the outside of a pole, outwards along a base, inwards across a top.
+        private static Mesh Lathe(string name, Vector2[] profile, int sides)
+        {
+            var v = new List<Vector3>(); var t = new List<int>();
+            for (int p = 0; p < profile.Length; p++)
+                for (int k = 0; k <= sides; k++)
+                {
+                    float a = k / (float)sides * Mathf.PI * 2f;
+                    v.Add(new Vector3(Mathf.Cos(a) * profile[p].x, profile[p].y, Mathf.Sin(a) * profile[p].x));
+                }
+            int row = sides + 1;
+            for (int p = 0; p + 1 < profile.Length; p++)
+                for (int k = 0; k < sides; k++)
+                {
+                    int a0 = p * row + k, b0 = a0 + row;
+                    t.AddRange(new[] { a0, b0, a0 + 1, a0 + 1, b0, b0 + 1 });
+                }
+            var m = new Mesh { name = name };
+            m.SetVertices(v); m.SetTriangles(t, 0);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            return m;
+        }
+
+        /// The street lamp: plinth and pole, a curved arm reaching 0.62 m out, the lantern and its glass. Floor at y 0.
+        private static Mesh LampMesh()
+        {
+            var metal = new List<CombineInstance>();
+            Action<Mesh, Matrix4x4> add = (mesh, at) => metal.Add(new CombineInstance { mesh = mesh, transform = at });
+            add(Lathe("p", new[] { new Vector2(0.001f, 0f), new Vector2(0.22f, 0f), new Vector2(0.22f, 0.08f), new Vector2(0.17f, 0.14f), new Vector2(0.15f, 0.55f),
+                                   new Vector2(0.17f, 0.6f), new Vector2(0.11f, 0.7f), new Vector2(0.075f, 0.78f), new Vector2(0.055f, 4.55f), new Vector2(0.07f, 4.6f),
+                                   new Vector2(0.05f, 4.68f), new Vector2(0.001f, 4.72f) }, 16), Matrix4x4.identity);
+            // The arm: eight short tubes along a quarter circle from the pole's top out to the lantern.
+            Vector3 prev = new Vector3(0f, 4.5f, 0f);
+            for (int i = 1; i <= 8; i++)
+            {
+                float a = i / 8f * Mathf.PI * 0.5f;
+                Vector3 p = new Vector3(0.55f * (1f - Mathf.Cos(a)), 4.5f + 0.25f * Mathf.Sin(a), 0f) + new Vector3(0.07f * i / 8f, 0f, 0f);
+                Vector3 d = p - prev;
+                add(Lathe("a", new[] { new Vector2(0.025f, 0f), new Vector2(0.025f, d.magnitude) }, 8),
+                    Matrix4x4.TRS(prev, Quaternion.FromToRotation(Vector3.up, d.normalized), Vector3.one));
+                prev = p;
+            }
+            // The lantern: a hood, a cage and a rim, hung under the arm's end.
+            add(Lathe("l", new[] { new Vector2(0.17f, -0.02f), new Vector2(0.19f, -0.01f), new Vector2(0.17f, 0.0f), new Vector2(0.2f, 0.11f), new Vector2(0.26f, 0.11f),
+                                   new Vector2(0.24f, 0.13f), new Vector2(0.06f, 0.27f), new Vector2(0.001f, 0.28f) }, 16),
+                Matrix4x4.Translate(new Vector3(0.62f, 4.52f, 0f)));
+            var bulb = Lathe("b", new[] { new Vector2(0.001f, -0.07f), new Vector2(0.14f, -0.05f), new Vector2(0.165f, 0.0f) }, 16);
+            var metalMesh = new Mesh { name = "metal", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            metalMesh.CombineMeshes(metal.ToArray(), true, true);
+            var lamp = new Mesh { name = "RBI Street Lamp", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            lamp.CombineMeshes(new[] { new CombineInstance { mesh = metalMesh, transform = Matrix4x4.identity },
+                                       new CombineInstance { mesh = bulb, transform = Matrix4x4.Translate(new Vector3(0.62f, 4.52f, 0f)) } }, false, true);
+            lamp.RecalculateBounds();
+            Unwrapping.GenerateSecondaryUVSet(lamp);
+            foreach (CombineInstance c in metal) Object.DestroyImmediate(c.mesh);
+            Object.DestroyImmediate(metalMesh); Object.DestroyImmediate(bulb);
+            return lamp;
+        }
+
         private static Mesh Cylinder(string name, float radius, float height, int sides, bool cone, float topRadius)
         {
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
@@ -346,33 +406,32 @@ namespace RBI.Punked
             var root = new GameObject("RBI Street Lamp");
             Undo.RegisterCreatedObjectUndo(root, "Street lamp");
             root.transform.position = Here();
-            var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            pole.name = "Pole";
-            pole.transform.SetParent(root.transform, false);
-            pole.transform.localScale = new Vector3(0.12f, 2.5f, 0.12f);
-            pole.transform.localPosition = new Vector3(0f, 2.5f, 0f);
-            pole.GetComponent<Renderer>().sharedMaterial = Mat("RBI Lamp Metal", "Standard");
-            var head = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            head.name = "Head";
-            head.transform.SetParent(root.transform, false);
-            head.transform.localScale = new Vector3(0.5f, 0.12f, 0.3f);
-            head.transform.localPosition = new Vector3(0.2f, 5f, 0f);
+            // A modelled lamp, as in Harborlight Loft: a fluted cast plinth, a tapering pole, a curved arm and a lantern with a
+            // glowing glass underneath. One mesh, two materials (metal and bulb).
+            var lamp = new GameObject("Lamp");
+            lamp.transform.SetParent(root.transform, false);
+            lamp.AddComponent<MeshFilter>().sharedMesh = SaveMesh(LampMesh());
+            Material metal = Mat("RBI Lamp Metal", "Standard");
+            metal.color = new Color(0.11f, 0.11f, 0.13f); metal.SetFloat("_Glossiness", 0.45f); metal.SetFloat("_Metallic", 0.6f);
             Material bulb = Mat("RBI Lamp Bulb", "RBI/Punked/Neon");
             bulb.SetColor("_Colour", new Color(1f, 0.72f, 0.4f));
             bulb.SetFloat("_Intensity", 4f);
-            head.GetComponent<Renderer>().sharedMaterial = bulb;
+            lamp.AddComponent<MeshRenderer>().sharedMaterials = new[] { metal, bulb };
+            GameObjectUtility.SetStaticEditorFlags(lamp, StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI);
+            var poleCol = lamp.AddComponent<CapsuleCollider>();
+            poleCol.center = new Vector3(0f, 2.45f, 0f); poleCol.height = 4.9f; poleCol.radius = 0.12f;
             var spot = new GameObject("Light").AddComponent<Light>();
             spot.transform.SetParent(root.transform, false);
-            spot.transform.localPosition = new Vector3(0.2f, 4.9f, 0f);
+            spot.transform.localPosition = new Vector3(0.62f, 4.62f, 0f);
             spot.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             spot.type = LightType.Spot; spot.spotAngle = 80f; spot.range = 9f; spot.intensity = 2.2f;
             spot.color = new Color(1f, 0.75f, 0.45f);
             spot.lightmapBakeType = LightmapBakeType.Baked;
             var haze = new GameObject("Haze");
             haze.transform.SetParent(root.transform, false);
-            haze.transform.localPosition = new Vector3(0.2f, 4.9f, 0f);
+            haze.transform.localPosition = new Vector3(0.62f, 4.62f, 0f);
             haze.transform.localRotation = Quaternion.Euler(180f, 0f, 0f);
-            haze.AddComponent<MeshFilter>().sharedMesh = SaveMesh(Cylinder("RBI Haze Cone", 0.12f, 4.9f, 24, true, 2.4f));
+            haze.AddComponent<MeshFilter>().sharedMesh = SaveMesh(Cylinder("RBI Haze Cone", 0.12f, 4.62f, 24, true, 2.4f));
             var hr = haze.AddComponent<MeshRenderer>();
             hr.sharedMaterial = Mat("RBI Lamp Haze", "RBI/Punked/Haze");
             hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
