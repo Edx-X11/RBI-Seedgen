@@ -457,6 +457,19 @@ namespace RBI.WorldKit
                 b.transform.localPosition = new Vector3(0f, 1.2f, 0f);
                 b.transform.localScale = new Vector3(0.3f, 0.15f, 0.05f);
                 b.GetComponent<Renderer>().sharedMaterial = Mat("RBI Button", "Standard", EDXUIKit.Rose);
+                // Modelled as in Harborlight Loft: a night-blue wall plate with a brass rim and a round rose push button. The box
+                // keeps the collider and the script but isn't drawn.
+                b.GetComponent<Renderer>().enabled = false;
+                var km = new KitMesh(2);
+                km.Box(0, new Vector3(0f, 1.2f, 0.012f), new Vector3(0.32f, 0.18f, 0.025f));
+                km.Frame(1, new Vector3(0f, 1.2f, 0.0f), 0.32f, 0.18f, 0.012f, 0.03f);
+                Model(root.transform, "Plate", km.Save("RBI Reset Plate"), Mat("RBI Board", "Standard", EDXUIKit.Night), BrassMat());
+                var knob = new GameObject("Push Button");
+                knob.transform.SetParent(root.transform, false);
+                knob.transform.localPosition = new Vector3(0f, 1.2f, -0.001f);
+                knob.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                knob.AddComponent<MeshFilter>().sharedMesh = Lathe("RBI Reset Push Button", new[] { new Vector2(0.001f, 0f), new Vector2(0.06f, 0f), new Vector2(0.06f, 0.02f), new Vector2(0.05f, 0.035f), new Vector2(0.001f, 0.04f) }, 32);
+                knob.AddComponent<MeshRenderer>().sharedMaterial = Mat("RBI Button", "Standard", EDXUIKit.Rose);
                 var reset = b.AddUdonSharpComponent<RBIPickupReset>();
                 var synced = new List<VRCObjectSync>();
                 var local = new List<GameObject>();
@@ -525,7 +538,6 @@ namespace RBI.WorldKit
             Folders();
             string path = Generated + "/" + name + ".asset";
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing != null) return existing;
             int rows = profile.Length, cols = sides + 1;
             var verts = new Vector3[rows * cols];
             var uvs = new Vector2[rows * cols];
@@ -541,13 +553,18 @@ namespace RBI.WorldKit
                 for (int c = 0; c < sides; c++)
                 {
                     int i = r * cols + c;
-                    tris.Add(i); tris.Add(i + cols); tris.Add(i + 1);
-                    tris.Add(i + 1); tris.Add(i + cols); tris.Add(i + cols + 1);
+                    // The angle runs clockwise seen from above (x = sin, z = cos), so this order puts the outside on the right of
+                    // the profile as it's traced: up the outside of the jar faces out, back down the inside faces in.
+                    tris.Add(i); tris.Add(i + 1); tris.Add(i + cols);
+                    tris.Add(i + 1); tris.Add(i + cols + 1); tris.Add(i + cols);
                 }
-            var mesh = new Mesh { name = name, vertices = verts, uv = uvs, triangles = tris.ToArray() };
+            // Rebuilt every time, so a mesh saved by an older version (wound inside out) is corrected in place.
+            var mesh = existing != null ? existing : new Mesh { name = name };
+            mesh.Clear();
+            mesh.vertices = verts; mesh.uv = uvs; mesh.triangles = tris.ToArray();
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            AssetDatabase.CreateAsset(mesh, path);
+            if (existing == null) AssetDatabase.CreateAsset(mesh, path); else EditorUtility.SetDirty(mesh);
             return mesh;
         }
 
