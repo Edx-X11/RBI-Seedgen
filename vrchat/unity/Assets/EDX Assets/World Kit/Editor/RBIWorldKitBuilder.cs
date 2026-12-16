@@ -130,16 +130,15 @@ namespace RBI.WorldKit
             return t;
         }
 
-        /// The door's mesh (its face towards -z, the floor at y 0): saved once and shared by every door.
-        private static Mesh DoorMesh()
+        /// A small mesh builder for the kit's modelled pieces: boxes wound outwards, metre UVs, lightmap UVs, one sub-mesh per material.
+        private sealed class KitMesh
         {
-            Folders();
-            string path = Generated + "/RBI Door.asset";
-            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing != null) return existing;
-            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>();
-            var subs = new[] { new List<int>(), new List<int>(), new List<int>() };
-            void Box(int sub, Vector3 c, Vector3 size)
+            readonly List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();
+            readonly List<Vector2> uv = new List<Vector2>();
+            readonly List<int>[] subs;
+            public KitMesh(int materials) { subs = new List<int>[materials]; for (int i = 0; i < materials; i++) subs[i] = new List<int>(); }
+
+            public void Box(int sub, Vector3 c, Vector3 size)
             {
                 Vector3 e = size * 0.5f;
                 foreach (Vector3 fn in new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back })
@@ -150,33 +149,69 @@ namespace RBI.WorldKit
                     Vector3 h2 = a2 * (Mathf.Abs(a2.x) * e.x + Mathf.Abs(a2.y) * e.y + Mathf.Abs(a2.z) * e.z);
                     int s0 = v.Count;
                     Vector3[] q = { fc - h1 - h2, fc + h1 - h2, fc + h1 + h2, fc - h1 + h2 };
-                    foreach (Vector3 p in q)
-                    {
-                        v.Add(p); n.Add(fn);
-                        // UVs in metres on the face's plane, so the wood grain keeps its scale.
-                        uv.Add(new Vector2(Vector3.Dot(p, a1), Vector3.Dot(p, a2)));
-                    }
+                    foreach (Vector3 p in q) { v.Add(p); n.Add(fn); uv.Add(new Vector2(Vector3.Dot(p, a1), Vector3.Dot(p, a2))); }
                     // Unity draws the clockwise side: wind so the face points along fn.
                     if (Vector3.Dot(Vector3.Cross(q[1] - q[0], q[2] - q[0]), fn) > 0f) subs[sub].AddRange(new[] { s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3 });
                     else subs[sub].AddRange(new[] { s0, s0 + 2, s0 + 1, s0, s0 + 3, s0 + 2 });
                 }
             }
-            Box(0, new Vector3(0f, 1.04f, -0.03f), new Vector3(0.94f, 2.08f, 0.05f));                                  // the leaf
-            foreach (float py in new[] { 0.55f, 1.5f }) Box(0, new Vector3(0f, py, -0.062f), new Vector3(0.66f, 0.7f, 0.012f));   // raised panels
-            foreach (float s in new[] { -1f, 1f }) Box(1, new Vector3(s * 0.51f, 1.06f, -0.04f), new Vector3(0.08f, 2.12f, 0.08f));  // frame
-            Box(1, new Vector3(0f, 2.14f, -0.04f), new Vector3(1.1f, 0.08f, 0.08f));                                   // head
-            Box(2, new Vector3(0.36f, 1.02f, -0.09f), new Vector3(0.1f, 0.025f, 0.05f));                               // handle
-            Box(2, new Vector3(0.36f, 1.02f, -0.06f), new Vector3(0.04f, 0.09f, 0.012f));                              // its rose
-            Box(2, new Vector3(0f, 1.95f, -0.065f), new Vector3(0.36f, 0.08f, 0.01f));                                 // plaque
-            var m = new Mesh { name = "RBI Door" };
-            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv);
-            m.subMeshCount = 3;
-            for (int i = 0; i < 3; i++) m.SetTriangles(subs[i], i);
-            m.RecalculateBounds(); m.RecalculateTangents();
-            Unwrapping.GenerateSecondaryUVSet(m);
-            AssetDatabase.CreateAsset(m, path);
-            return m;
+
+            /// A picture frame of four bars round a w × h opening centred on c, `bar` wide and `depth` deep.
+            public void Frame(int sub, Vector3 c, float w, float h, float bar, float depth)
+            {
+                Box(sub, c + new Vector3(0f, (h + bar) * 0.5f, 0f), new Vector3(w + bar * 2f, bar, depth));
+                Box(sub, c - new Vector3(0f, (h + bar) * 0.5f, 0f), new Vector3(w + bar * 2f, bar, depth));
+                Box(sub, c + new Vector3((w + bar) * 0.5f, 0f, 0f), new Vector3(bar, h, depth));
+                Box(sub, c - new Vector3((w + bar) * 0.5f, 0f, 0f), new Vector3(bar, h, depth));
+            }
+
+            /// Saves the mesh once under Generated (rebuilding it if the asset is missing) and returns it.
+            public Mesh Save(string name)
+            {
+                Folders();
+                string path = Generated + "/" + name + ".asset";
+                var m = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+                bool fresh = m == null;
+                if (fresh) m = new Mesh { name = name };
+                m.Clear();
+                m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv);
+                m.subMeshCount = subs.Length;
+                for (int i = 0; i < subs.Length; i++) m.SetTriangles(subs[i], i);
+                m.RecalculateBounds(); m.RecalculateTangents();
+                Unwrapping.GenerateSecondaryUVSet(m);
+                if (fresh) AssetDatabase.CreateAsset(m, path); else EditorUtility.SetDirty(m);
+                return m;
+            }
         }
+
+        /// Puts a modelled piece (a KitMesh with its materials) under a parent as a static, lightmapped renderer.
+        private static GameObject Model(Transform parent, string name, Mesh mesh, params Material[] mats)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mats;
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic);
+            return go;
+        }
+
+        /// The door's mesh (its face towards -z, the floor at y 0), shared by every door.
+        private static Mesh DoorMesh()
+        {
+            var k = new KitMesh(3);
+            k.Box(0, new Vector3(0f, 1.04f, -0.03f), new Vector3(0.94f, 2.08f, 0.05f));                                  // the leaf
+            foreach (float py in new[] { 0.55f, 1.5f }) k.Box(0, new Vector3(0f, py, -0.062f), new Vector3(0.66f, 0.7f, 0.012f));   // raised panels
+            foreach (float s in new[] { -1f, 1f }) k.Box(1, new Vector3(s * 0.51f, 1.06f, -0.04f), new Vector3(0.08f, 2.12f, 0.08f));  // frame
+            k.Box(1, new Vector3(0f, 2.14f, -0.04f), new Vector3(1.1f, 0.08f, 0.08f));                                   // head
+            k.Box(2, new Vector3(0.36f, 1.02f, -0.09f), new Vector3(0.1f, 0.025f, 0.05f));                               // handle
+            k.Box(2, new Vector3(0.36f, 1.02f, -0.06f), new Vector3(0.04f, 0.09f, 0.012f));                              // its rose
+            k.Box(2, new Vector3(0f, 1.95f, -0.065f), new Vector3(0.36f, 0.08f, 0.01f));                                 // plaque
+            return k.Save("RBI Door");
+        }
+
+        private static Material Backing() { return Mat("RBI Smoked Backing", "Standard", new Color(0.06f, 0.05f, 0.06f)); }
+        private static Material Cork() { return Mat("RBI Board Felt", "Standard", new Color(0.16f, 0.11f, 0.13f)); }
 
         private static Material BrassMat()
         {
@@ -240,6 +275,13 @@ namespace RBI.WorldKit
                 GameObject canvas = EDXUIKit.Canvas(scene, "Card", 900, 640, 0.0011f);
                 canvas.transform.SetParent(root.transform, false);
                 canvas.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                // The card hangs in a walnut frame on a smoked backing; the orb sits on a little brass bracket beside it.
+                var km = new KitMesh(3);
+                km.Frame(0, new Vector3(0f, 1.5f, 0.005f), 0.99f, 0.704f, 0.05f, 0.04f);
+                km.Box(1, new Vector3(0f, 1.5f, 0.022f), new Vector3(1.0f, 0.714f, 0.01f));
+                km.Box(2, new Vector3(0.6f, 1.15f, 0.0f), new Vector3(0.08f, 0.015f, 0.06f));
+                km.Box(2, new Vector3(0.6f, 1.12f, 0.025f), new Vector3(0.02f, 0.06f, 0.01f));
+                Model(root.transform, "Frame", km.Save("RBI Welcome Card Frame"), WalnutMat(), Backing(), BrassMat());
                 var group = canvas.AddComponent<CanvasGroup>();
                 var guide = root.AddUdonSharpComponent<RBIWelcomeGuide>();
                 UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(guide);
@@ -341,6 +383,12 @@ namespace RBI.WorldKit
                 GameObject c = EDXUIKit.Canvas(scene, "Board", 900, 1000, 0.0011f);
                 c.transform.SetParent(root.transform, false);
                 c.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+                // Hung like a noticeboard: a walnut frame and a felt backing behind the page, a brass ledge under it.
+                var km = new KitMesh(3);
+                km.Frame(0, new Vector3(0f, 1.6f, 0.005f), 0.99f, 1.1f, 0.06f, 0.05f);
+                km.Box(1, new Vector3(0f, 1.6f, 0.025f), new Vector3(1.0f, 1.11f, 0.01f));
+                km.Box(2, new Vector3(0f, 0.99f, -0.03f), new Vector3(1.05f, 0.025f, 0.1f));
+                Model(root.transform, "Frame", km.Save("RBI Guestbook Frame"), WalnutMat(), Cork(), BrassMat());
                 var gb = c.AddUdonSharpComponent<RBIGuestbook>();
                 UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(gb);
                 EDXUIKit.Img(c, "Background", 0, 0, 900, 1000, EDXUIKit.Night, true, EDXUIKit.PanelMaterial("Board", 0.05f, 0.004f, 0.5f));
@@ -374,13 +422,19 @@ namespace RBI.WorldKit
                 glass.transform.localScale = new Vector3(1.6f, 2f, 1f);
                 var refl = glass.AddComponent<VRCMirrorReflection>();
                 glass.SetActive(false);
+                // A walnut frame round the glass, a smoked backing (so the wall doesn't show when it's off) and a brass ledge for the buttons.
+                var km = new KitMesh(3);
+                km.Frame(0, new Vector3(0f, 1.5f, -0.005f), 1.6f, 2f, 0.07f, 0.05f);
+                km.Box(1, new Vector3(0f, 1.5f, 0.012f), new Vector3(1.62f, 2.02f, 0.01f));
+                km.Box(2, new Vector3(0f, 0.35f, 0.0f), new Vector3(0.88f, 0.15f, 0.02f));
+                Model(root.transform, "Frame", km.Save("RBI Mirror Frame"), WalnutMat(), Backing(), BrassMat());
                 var m = root.AddUdonSharpComponent<RBIMirror>();
                 UdonBehaviour ub = UdonSharpEditorUtility.GetBackingUdonBehaviour(m);
                 m.mirror = glass;
                 m.reflection = refl;
                 GameObject c = EDXUIKit.Canvas(scene, "Buttons", 820, 110, 0.001f);
                 c.transform.SetParent(root.transform, false);
-                c.transform.localPosition = new Vector3(0f, 0.35f, -0.02f);
+                c.transform.localPosition = new Vector3(0f, 0.35f, -0.015f);
                 string[] names = { "Off", "Low", "Medium", "High" };
                 Text t; Image i;
                 for (int k = 0; k < 4; k++) EDXUIKit.Btn(c, names[k], k * 205, 0, 200, 110, names[k], 30, ub, "_Set" + names[k], out t, out i);
@@ -602,12 +656,11 @@ namespace RBI.WorldKit
             EDXUIKit.WhenReady("the supporters board", new Type[] { typeof(RBIShareholderBoard), typeof(RBIStoreButton) }, () =>
             {
                 var root = Root("RBI Supporters Board");
-                var back = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                back.name = "Board";
-                back.transform.SetParent(root.transform, false);
-                back.transform.localPosition = new Vector3(0f, 1.6f, 0.01f);
-                back.transform.localScale = new Vector3(2f, 1.3f, 1f);
-                back.GetComponent<Renderer>().sharedMaterial = Mat("RBI Board", "Standard", EDXUIKit.Night);
+                // The board: a night-blue panel in a walnut frame, as in Harborlight Loft.
+                var km = new KitMesh(3);
+                km.Box(1, new Vector3(0f, 1.6f, 0.02f), new Vector3(2f, 1.3f, 0.02f));
+                km.Frame(0, new Vector3(0f, 1.6f, 0.01f), 2f, 1.3f, 0.07f, 0.06f);
+                Model(root.transform, "Board", km.Save("RBI Supporters Board"), WalnutMat(), Mat("RBI Board", "Standard", EDXUIKit.Night), BrassMat());
                 var board = root.AddUdonSharpComponent<RBIShareholderBoard>();
                 board.columns = new TextMeshPro[3];
                 for (int i = 0; i < 3; i++) board.columns[i] = Tmp(root.transform, "Column " + (i + 1), new Vector3(-0.62f + i * 0.62f, 1.5f, 0f), new Vector2(0.58f, 0.95f), 0.5f, TextAlignmentOptions.Top);

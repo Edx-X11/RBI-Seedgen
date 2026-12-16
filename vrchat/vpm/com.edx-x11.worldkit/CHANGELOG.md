@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.6 (2026-12-16)
+
+- Mirror: a walnut frame round the glass, a smoked backing so the wall doesn't show when it's off, and a brass ledge behind the buttons.
+- Guestbook: hung like a noticeboard, in a walnut frame on a felt backing with a brass ledge.
+- Welcome Guide: the card hangs in a walnut frame on a smoked backing; the orb sits on a small brass bracket.
+- Supporters Board: the plain panel is now a framed board (night-blue panel, walnut frame).
+- All of these share one small mesh builder with the doors: faces wound outwards, metre UVs and lightmap UVs.
+
 ## 1.0.5 (2026-12-15)
 
 - Door Pair: the doors are modelled now, as in Harborlight Loft, instead of plain boxes: a walnut leaf with two raised panels and a generated grain, a painted frame and head, a brass handle and a brass plaque. One shared mesh with three materials, lightmap UVs included. The clickable area and the Arrive points are unchanged.
