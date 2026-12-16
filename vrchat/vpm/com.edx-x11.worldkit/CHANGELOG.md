@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 (2026-12-16)
+
+- Fixed: the kit's turned meshes (the tip jar's glass, collar and label) were wound inside out, so their outsides were culled and the label didn't show. They face the right way now, and making a tip jar again corrects meshes saved by older versions.
+- Pickup Reset Button: modelled now: a night-blue wall plate with a brass rim and a round rose push button. The box keeps its collider and script but isn't drawn.
+
 ## 1.0.6 (2026-12-16)
 
 - Mirror: a walnut frame round the glass, a smoked backing so the wall doesn't show when it's off, and a brass ledge behind the buttons.
