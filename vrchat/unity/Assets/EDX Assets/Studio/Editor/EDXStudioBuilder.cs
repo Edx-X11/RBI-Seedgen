@@ -161,6 +161,15 @@ namespace RBI.Studio
             tip.transform.SetParent(brush.transform, false);
             tip.transform.localPosition = new Vector3(0f, 0f, 0.55f);
             tip.transform.localScale = new Vector3(1.6f, 1.6f, 0.2f);
+            // What you see is a turned brush, as in Harborlight Loft: a lacquered handle swelling towards the ferrule, a
+            // chrome ferrule, and the rose tip as the bristles. The box keeps the collider and the pickup but isn't drawn.
+            brush.GetComponent<Renderer>().enabled = false;
+            var model = new GameObject("Brush Model");
+            model.transform.SetParent(brush.transform, false);
+            model.transform.localScale = new Vector3(1f / 0.03f, 1f / 0.24f, 1f / 0.03f);       // back to metres inside the box (the mesh's y becomes the box's z)
+            model.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);                      // the turned profile runs along +y; point it down +z
+            model.AddComponent<MeshFilter>().sharedMesh = BrushMesh();
+            model.AddComponent<MeshRenderer>().sharedMaterials = new[] { BrushMat("EDX Brush Handle", new Color(0.12f, 0.08f, 0.1f), 0.8f, 0f), BrushMat("EDX Brush Ferrule", new Color(0.8f, 0.78f, 0.76f), 0.8f, 0.9f) };
             var body = brush.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
@@ -174,6 +183,58 @@ namespace RBI.Studio
 
             EditorUtility.SetDirty(setter);
             return root;
+        }
+
+        /// The brush's turned handle (sub-mesh 0) and ferrule (sub-mesh 1), along +y from -0.12 m to 0.125 m. Each profile is
+        /// traced with the outside on the right, so the faces point out.
+        private static Mesh BrushMesh()
+        {
+            string folder = StudioFolder + "/Generated";
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(StudioFolder, "Generated");
+            string path = folder + "/EDX Paint Brush.asset";
+            var have = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (have != null) return have;
+            Vector2[][] parts =
+            {
+                new[] { new Vector2(0.001f, -0.12f), new Vector2(0.007f, -0.119f), new Vector2(0.009f, -0.11f), new Vector2(0.008f, -0.04f), new Vector2(0.011f, 0.06f), new Vector2(0.012f, 0.088f), new Vector2(0.001f, 0.09f) },
+                new[] { new Vector2(0.012f, 0.086f), new Vector2(0.013f, 0.09f), new Vector2(0.013f, 0.12f), new Vector2(0.011f, 0.125f), new Vector2(0.001f, 0.125f) },
+            };
+            var v = new List<Vector3>(); var t = new List<int>[] { new List<int>(), new List<int>() };
+            const int sides = 16;
+            for (int k = 0; k < 2; k++)
+            {
+                int start = v.Count;
+                foreach (Vector2 p in parts[k])
+                    for (int s = 0; s <= sides; s++)
+                    {
+                        float a = s / (float)sides * Mathf.PI * 2f;
+                        v.Add(new Vector3(Mathf.Cos(a) * p.x, p.y, Mathf.Sin(a) * p.x));
+                    }
+                for (int i = 0; i + 1 < parts[k].Length; i++)
+                    for (int s = 0; s < sides; s++)
+                    {
+                        int a0 = start + i * (sides + 1) + s, b0 = a0 + sides + 1;
+                        t[k].AddRange(new[] { a0, b0, a0 + 1, a0 + 1, b0, b0 + 1 });
+                    }
+            }
+            var m = new Mesh { name = "EDX Paint Brush" };
+            m.SetVertices(v); m.subMeshCount = 2; m.SetTriangles(t[0], 0); m.SetTriangles(t[1], 1);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        private static Material BrushMat(string name, Color c, float gloss, float metal)
+        {
+            string folder = StudioFolder + "/Generated";
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(StudioFolder, "Generated");
+            string path = folder + "/" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m != null) return m;
+            m = new Material(Shader.Find("Standard")) { color = c };
+            m.SetFloat("_Glossiness", gloss); m.SetFloat("_Metallic", metal);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
         }
 
         private static Slider MakeSlider(GameObject parent, string name, float x, float y, float value, UdonBehaviour target)
