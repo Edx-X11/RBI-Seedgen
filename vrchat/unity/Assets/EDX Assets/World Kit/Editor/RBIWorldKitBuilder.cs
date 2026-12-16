@@ -100,26 +100,125 @@ namespace RBI.WorldKit
                 b.destination = a.transform.Find("Arrive");
                 a.destinationName = "Door B"; b.destinationName = "Door A";
                 EditorUtility.SetDirty(a); EditorUtility.SetDirty(b);
-                Debug.Log("[RBI World Kit] Door pair made: move Door B to the other room. Each door's 'Arrive' point is where you land, facing away from the door.");
+                Debug.Log("[RBI World Kit] Door pair made: two panelled walnut doors in painted frames. Move Door B to the other room; stand each door against a wall with its handle side facing the room. Each door's 'Arrive' point is where you land, facing away from the door.");
                 Done(root);
             });
         }
 
         private static RBIDoorTeleporter MakeDoor(Transform parent, string name, Vector3 pos, Renderer fade)
         {
-            var d = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            d.name = name;
+            // A modelled door, as in Harborlight Loft: a painted frame and head, a walnut leaf with two raised panels, a brass
+            // handle and a brass plaque. One mesh with three materials; the clickable box covers the leaf.
+            var d = new GameObject(name);
+            Undo.RegisterCreatedObjectUndo(d, "Create " + name);
             d.transform.SetParent(parent, false);
-            d.transform.localPosition = pos + new Vector3(0f, 1.05f, 0f);
-            d.transform.localScale = new Vector3(1f, 2.1f, 0.08f);
-            d.GetComponent<Renderer>().sharedMaterial = Mat("RBI Door", "Standard", new Color(0.36f, 0.22f, 0.14f));
+            d.transform.localPosition = pos;
+            var model = new GameObject("Door Model");
+            model.transform.SetParent(d.transform, false);
+            model.AddComponent<MeshFilter>().sharedMesh = DoorMesh();
+            var mr = model.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = new[] { WalnutMat(), Mat("RBI Door Frame", "Standard", new Color(0.80f, 0.76f, 0.68f)), BrassMat() };
+            GameObjectUtility.SetStaticEditorFlags(model, StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic);
+            var col = d.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 1.04f, -0.06f); col.size = new Vector3(0.94f, 2.08f, 0.1f);
             var arrive = new GameObject("Arrive").transform;
-            arrive.SetParent(d.transform, true);
-            arrive.position = d.transform.position + new Vector3(0f, -1.05f, -0.8f);
-            arrive.rotation = Quaternion.Euler(0f, 180f, 0f);
+            arrive.SetParent(d.transform, false);
+            arrive.localPosition = new Vector3(0f, 0f, -0.8f);
+            arrive.localRotation = Quaternion.Euler(0f, 180f, 0f);
             var t = d.AddUdonSharpComponent<RBIDoorTeleporter>();
             t.fadeSphere = fade;
             return t;
+        }
+
+        /// The door's mesh (its face towards -z, the floor at y 0): saved once and shared by every door.
+        private static Mesh DoorMesh()
+        {
+            Folders();
+            string path = Generated + "/RBI Door.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null) return existing;
+            var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>();
+            var subs = new[] { new List<int>(), new List<int>(), new List<int>() };
+            void Box(int sub, Vector3 c, Vector3 size)
+            {
+                Vector3 e = size * 0.5f;
+                foreach (Vector3 fn in new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back })
+                {
+                    Vector3 a1 = Mathf.Abs(fn.y) > 0.5f ? Vector3.right : Vector3.up, a2 = Vector3.Cross(fn, a1);
+                    Vector3 fc = c + Vector3.Scale(fn, e);
+                    Vector3 h1 = a1 * (Mathf.Abs(a1.x) * e.x + Mathf.Abs(a1.y) * e.y + Mathf.Abs(a1.z) * e.z);
+                    Vector3 h2 = a2 * (Mathf.Abs(a2.x) * e.x + Mathf.Abs(a2.y) * e.y + Mathf.Abs(a2.z) * e.z);
+                    int s0 = v.Count;
+                    Vector3[] q = { fc - h1 - h2, fc + h1 - h2, fc + h1 + h2, fc - h1 + h2 };
+                    foreach (Vector3 p in q)
+                    {
+                        v.Add(p); n.Add(fn);
+                        // UVs in metres on the face's plane, so the wood grain keeps its scale.
+                        uv.Add(new Vector2(Vector3.Dot(p, a1), Vector3.Dot(p, a2)));
+                    }
+                    // Unity draws the clockwise side: wind so the face points along fn.
+                    if (Vector3.Dot(Vector3.Cross(q[1] - q[0], q[2] - q[0]), fn) > 0f) subs[sub].AddRange(new[] { s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3 });
+                    else subs[sub].AddRange(new[] { s0, s0 + 2, s0 + 1, s0, s0 + 3, s0 + 2 });
+                }
+            }
+            Box(0, new Vector3(0f, 1.04f, -0.03f), new Vector3(0.94f, 2.08f, 0.05f));                                  // the leaf
+            foreach (float py in new[] { 0.55f, 1.5f }) Box(0, new Vector3(0f, py, -0.062f), new Vector3(0.66f, 0.7f, 0.012f));   // raised panels
+            foreach (float s in new[] { -1f, 1f }) Box(1, new Vector3(s * 0.51f, 1.06f, -0.04f), new Vector3(0.08f, 2.12f, 0.08f));  // frame
+            Box(1, new Vector3(0f, 2.14f, -0.04f), new Vector3(1.1f, 0.08f, 0.08f));                                   // head
+            Box(2, new Vector3(0.36f, 1.02f, -0.09f), new Vector3(0.1f, 0.025f, 0.05f));                               // handle
+            Box(2, new Vector3(0.36f, 1.02f, -0.06f), new Vector3(0.04f, 0.09f, 0.012f));                              // its rose
+            Box(2, new Vector3(0f, 1.95f, -0.065f), new Vector3(0.36f, 0.08f, 0.01f));                                 // plaque
+            var m = new Mesh { name = "RBI Door" };
+            m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv);
+            m.subMeshCount = 3;
+            for (int i = 0; i < 3; i++) m.SetTriangles(subs[i], i);
+            m.RecalculateBounds(); m.RecalculateTangents();
+            Unwrapping.GenerateSecondaryUVSet(m);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        private static Material BrassMat()
+        {
+            Material m = Mat("RBI Door Brass", "Standard", new Color(0.78f, 0.60f, 0.32f));
+            m.SetFloat("_Metallic", 0.9f); m.SetFloat("_Glossiness", 0.7f);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// Walnut with a generated grain (256 px, repeats every metre).
+        private static Material WalnutMat()
+        {
+            Material m = Mat("RBI Door Walnut", "Standard", Color.white);
+            if (m.mainTexture == null)
+            {
+                string path = Generated + "/RBI Walnut Grain.png";
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                if (tex == null)
+                {
+                    const int N = 256;
+                    var t = new Texture2D(N, N, TextureFormat.RGBA32, false);
+                    Color c = new Color(0.30f, 0.18f, 0.11f);
+                    for (int y = 0; y < N; y++)
+                        for (int x = 0; x < N; x++)
+                        {
+                            float u = x / (float)N, w = y / (float)N;
+                            float warp = Mathf.PerlinNoise(u * 4f + 3.1f, w * 1.5f) * 3f;
+                            float ring = Mathf.Sin((u * 18f + warp) * Mathf.PI * 2f) * 0.5f + 0.5f;
+                            float k = (0.82f + 0.18f * ring) * (0.9f + 0.1f * Mathf.PerlinNoise(u * 40f, w * 3f + 7f));
+                            t.SetPixel(x, y, new Color(c.r * k, c.g * k, c.b * k, 1f));
+                        }
+                    t.Apply();
+                    System.IO.File.WriteAllBytes(path, t.EncodeToPNG());
+                    Object.DestroyImmediate(t);
+                    AssetDatabase.ImportAsset(path);
+                    tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+                }
+                m.mainTexture = tex;
+                m.SetFloat("_Glossiness", 0.45f);
+                EditorUtility.SetDirty(m);
+            }
+            return m;
         }
 
         // ---------------------------------------------------------------- welcome guide + night mode
