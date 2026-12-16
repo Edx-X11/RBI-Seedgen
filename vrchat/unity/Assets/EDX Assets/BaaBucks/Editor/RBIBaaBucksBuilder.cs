@@ -558,10 +558,30 @@ namespace RBI.BaaBucks
                 body.transform.localPosition = new Vector3(0f, 0.6f, 0f);
                 body.transform.localScale = new Vector3(0.6f, 1.2f, 0.6f);
                 body.GetComponent<Renderer>().sharedMaterial = Paint("Baa Gacha Body", new Color(0.9f, 0.55f, 0.65f));
+                // The machine you see is turned, as in Harborlight Loft: a footed base, a rounded drum, a chrome collar for the
+                // dome, a coin plate and a prize chute. The box keeps its collider and the gacha's script (its prizes are parked
+                // inside it), so it stays but isn't drawn.
+                body.GetComponent<Renderer>().enabled = false;
+                Material pink = Paint("Baa Gacha Body", new Color(0.9f, 0.55f, 0.65f));
+                Material chrome = Paint("Baa Gacha Chrome", new Color(0.82f, 0.8f, 0.78f));
+                chrome.SetFloat("_Metallic", 0.9f); chrome.SetFloat("_Glossiness", 0.75f);
+                Child(root, "Machine Body", SaveMesh(BaaShapes.Lathe("Baa Gacha Body", new[] {
+                    new Vector2(0.001f, 0f), new Vector2(0.36f, 0f), new Vector2(0.36f, 0.06f), new Vector2(0.3f, 0.1f), new Vector2(0.28f, 0.2f),
+                    new Vector2(0.31f, 0.3f), new Vector2(0.32f, 1.0f), new Vector2(0.3f, 1.12f), new Vector2(0.24f, 1.18f), new Vector2(0.001f, 1.19f) }, 40), "Baa Gacha Body"), pink);
+                Child(root, "Dome Collar", SaveMesh(BaaShapes.Lathe("Baa Gacha Collar", new[] {
+                    new Vector2(0.24f, 1.15f), new Vector2(0.27f, 1.17f), new Vector2(0.27f, 1.21f), new Vector2(0.24f, 1.23f) }, 40), "Baa Gacha Collar"), chrome);
+                var plate = Child(root, "Coin Plate", SaveMesh(BaaShapes.Lathe("Baa Gacha Coin Plate", new[] {
+                    new Vector2(0.001f, -0.012f), new Vector2(0.13f, -0.012f), new Vector2(0.13f, 0.0f), new Vector2(0.11f, 0.012f), new Vector2(0.001f, 0.012f) }, 32), "Baa Gacha Coin Plate"), chrome);
+                plate.transform.localPosition = new Vector3(0f, 0.75f, -0.322f);
+                plate.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                var chute = Child(root, "Prize Chute", SaveMesh(BaaShapes.Lathe("Baa Gacha Chute", new[] {
+                    new Vector2(0.001f, -0.01f), new Vector2(0.1f, -0.01f), new Vector2(0.1f, 0.03f), new Vector2(0.085f, 0.03f), new Vector2(0.085f, 0.0f), new Vector2(0.001f, 0.0f) }, 32), "Baa Gacha Chute"), chrome);
+                chute.transform.localPosition = new Vector3(0f, 0.35f, -0.322f);
+                chute.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
                 var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 dome.name = "Dome";
                 dome.transform.SetParent(root.transform, false);
-                dome.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+                dome.transform.localPosition = new Vector3(0f, 1.42f, 0f);
                 dome.transform.localScale = Vector3.one * 0.55f;
                 dome.GetComponent<Renderer>().sharedMaterial = GlassMat();
                 var crank = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
