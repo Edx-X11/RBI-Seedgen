@@ -409,6 +409,32 @@ namespace RBI.BaaBucks
                 body.transform.localScale = new Vector3(0.9f, 1.9f, 0.7f);
                 body.transform.localPosition = new Vector3(0f, 0.95f, 0f);
                 body.GetComponent<Renderer>().sharedMaterial = Paint("Baa Machine Body", LabelBg[0]);
+                // Finished as in Harborlight Loft: a dark kick plinth, a chrome header band, chrome edge rails, a framed window
+                // round the front panel and a push flap over the tray. One mesh, built from Unity's cube.
+                {
+                    Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+                    var chromeParts = new List<CombineInstance>(); var darkParts = new List<CombineInstance>();
+                    Action<List<CombineInstance>, Vector3, Vector3> bx = (l, c, sz) => l.Add(new CombineInstance { mesh = cube, transform = Matrix4x4.TRS(c, Quaternion.identity, sz) });
+                    bx(darkParts, new Vector3(0f, 0.04f, -0.01f), new Vector3(0.88f, 0.08f, 0.7f));                       // kick plinth
+                    bx(darkParts, new Vector3(0f, 0.35f, -0.355f), new Vector3(0.5f, 0.16f, 0.02f));                      // tray flap
+                    bx(chromeParts, new Vector3(0f, 1.86f, 0f), new Vector3(0.92f, 0.06f, 0.72f));                       // header band
+                    foreach (float sx in new[] { -1f, 1f })
+                        bx(chromeParts, new Vector3(sx * 0.455f, 0.95f, -0.355f), new Vector3(0.025f, 1.9f, 0.025f));    // front edge rails
+                    bx(chromeParts, new Vector3(0f, 1.82f, -0.356f), new Vector3(0.74f, 0.02f, 0.012f));                  // window frame
+                    bx(chromeParts, new Vector3(0f, 0.5f, -0.356f), new Vector3(0.74f, 0.02f, 0.012f));
+                    foreach (float sx in new[] { -0.37f, 0.37f }) bx(chromeParts, new Vector3(sx, 1.16f, -0.356f), new Vector3(0.02f, 1.34f, 0.012f));
+                    var chromeMesh = new Mesh(); chromeMesh.CombineMeshes(chromeParts.ToArray(), true, true);
+                    var darkMesh = new Mesh(); darkMesh.CombineMeshes(darkParts.ToArray(), true, true);
+                    var trimMesh = new Mesh { name = "Baa Vending Trim" };
+                    trimMesh.CombineMeshes(new[] { new CombineInstance { mesh = chromeMesh, transform = Matrix4x4.identity }, new CombineInstance { mesh = darkMesh, transform = Matrix4x4.identity } }, false, true);
+                    trimMesh.RecalculateBounds();
+                    Unwrapping.GenerateSecondaryUVSet(trimMesh);
+                    Object.DestroyImmediate(chromeMesh); Object.DestroyImmediate(darkMesh);
+                    Material chrome = Paint("Baa Gacha Chrome", new Color(0.82f, 0.8f, 0.78f));
+                    chrome.SetFloat("_Metallic", 0.9f); chrome.SetFloat("_Glossiness", 0.75f);
+                    var trim = Child(root, "Trim", SaveMesh(trimMesh, "Baa Vending Trim"), chrome);
+                    trim.GetComponent<MeshRenderer>().sharedMaterials = new[] { chrome, Paint("Baa Vending Plinth", new Color(0.1f, 0.08f, 0.1f)) };
+                }
 
                 var tray = new GameObject("Tray").transform;
                 tray.SetParent(root.transform, false);
