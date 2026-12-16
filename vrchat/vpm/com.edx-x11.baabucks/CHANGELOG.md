@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 (2026-12-16)
+
+- Vending Machine: finished now, as in Harborlight Loft: a dark kick plinth, a chrome header band, chrome edge rails, a chrome-framed window round the front panel and a push flap over the tray.
+
 ## 1.0.4 (2026-12-16)
 
 - Gacha: the machine is turned now, as in Harborlight Loft, instead of a box: a footed base, a rounded pink drum, a chrome collar under the glass dome, a chrome coin plate behind the crank and a prize chute. The old box keeps its collider and script (the prizes wait inside it) but isn't drawn, so nothing about how it plays changes.
