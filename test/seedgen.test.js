@@ -58,3 +58,11 @@ test('every export is byte for byte what the Java library writes', async () => {
   assert.deepEqual(zlib.gunzipSync(Buffer.from(gz)), raw, 'nbt is gzipped');
   assert.equal(JSON.parse(await S.exportFile('json', entries)).seeds[2].seed, '-9223372036854775808', 'json keeps every digit');
 });
+
+test('the built-in SHA-256 gives the same seed of the day as the browser\'s own', async () => {
+  const crypto = require('node:crypto');
+  for (const text of ['', 'abc', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'x'.repeat(200)]) {
+    assert.equal(Buffer.from(S.sha256(text)).toString('hex'), crypto.createHash('sha256').update(text).digest('hex'));
+  }
+  for (const [date, want] of rows('daily-vectors.tsv')) assert.equal((await S.daily(date, true)).toString(), want, date);
+});

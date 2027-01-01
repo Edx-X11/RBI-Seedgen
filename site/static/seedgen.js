@@ -92,10 +92,55 @@
     return a + ' ' + b + ' ' + NOUNS[pick(NOUNS.length)];
   }
 
+  // SHA-256 written out in plain JavaScript, used for the seed of the day where the browser's own
+  // crypto.subtle is missing: on pages not served over https, and inside app web views. Takes plain ASCII text, returns 32 bytes.
+  var K = [];
+  (function () {
+    var n = 2, found = 0;
+    while (found < 64) {
+      var prime = true;
+      for (var d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+      if (prime) { var root3 = Math.pow(n, 1 / 3); K[found++] = Math.floor((root3 - Math.floor(root3)) * 0x100000000) | 0; }
+      n++;
+    }
+  })();
+  function sha256(text) {
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var bytes = [], i, t;
+    for (i = 0; i < text.length; i++) bytes.push(text.charCodeAt(i) & 0xff);
+    var bits = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    bytes.push(0, 0, 0, 0, (bits >>> 24) & 0xff, (bits >>> 16) & 0xff, (bits >>> 8) & 0xff, bits & 0xff);
+    var w = [];
+    for (var off = 0; off < bytes.length; off += 64) {
+      for (t = 0; t < 16; t++) w[t] = (bytes[off + t * 4] << 24) | (bytes[off + t * 4 + 1] << 16) | (bytes[off + t * 4 + 2] << 8) | bytes[off + t * 4 + 3];
+      for (t = 16; t < 64; t++) {
+        var x = w[t - 15], y = w[t - 2];
+        var s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
+        var s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        var t1 = (h + S1 + ((e & f) ^ (~e & g)) + K[t] + w[t]) | 0;
+        var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        var t2 = (S0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = [];
+    for (i = 0; i < 8; i++) out.push((H[i] >>> 24) & 0xff, (H[i] >>> 16) & 0xff, (H[i] >>> 8) & 0xff, H[i] & 0xff);
+    return out;
+  }
   /** The seed of the day for an ISO date (YYYY-MM-DD): the first 8 bytes of SHA-256, big-endian, signed. */
-  async function daily(iso) {
+  async function daily(iso, plain) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new Error('Use a date like 2026-12-14');
-    var h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(DAILY_PREFIX + iso)));
+    var own = !plain && typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined';
+    var h = own ? new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(DAILY_PREFIX + iso))) : sha256(DAILY_PREFIX + iso);
     var v = 0n;
     for (var i = 0; i < 8; i++) v = (v << 8n) | BigInt(h[i]);
     return BigInt.asIntN(64, v);
@@ -186,7 +231,7 @@
     ADJECTIVES: ADJECTIVES, NOUNS: NOUNS, DAILY_PREFIX: DAILY_PREFIX, FORMATS: FORMATS,
     javaHash: javaHash, javaStrip: javaStrip, parseJavaLong: parseJavaLong,
     fromText: fromText, isNumeric: isNumeric, random: random, randomMany: randomMany, phrase: phrase,
-    daily: daily, todayUTC: todayUTC, nbtRaw: nbtRaw, exportFile: exportFile,
+    daily: daily, sha256: sha256, todayUTC: todayUTC, nbtRaw: nbtRaw, exportFile: exportFile,
     formats: { txt: txt, json: json, csv: csv, properties: properties }
   };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.Seedgen = api;
