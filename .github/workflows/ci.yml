@@ -43,6 +43,31 @@ jobs:
           name: seedgen-jar
           path: build/seedgen.jar
 
+  browser:
+    # The website in a real browser: using it, installing as an app, working with no connection, fitting a
+    # phone, and still working with the newer browser features taken away.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Playwright, driving the runner's own Chrome
+        run: |
+          pip install --quiet playwright
+          google-chrome --version
+      - name: Test the website in Chrome
+        env:
+          SHOTS: shots
+        run: |
+          mkdir -p shots _site && cp -r site/. _site/ && touch _site/.nojekyll
+          python tools/browser-test.py _site
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-pictures
+          path: shots/
+
   vrchat:
     # The VRChat packages (E_DX Udon Core and the RBI Seed Board): their plain C# rules compiled and tested with
     # .NET against Python's and the spec/ answers, a check for C# that UdonSharp can't compile, and the packages built.

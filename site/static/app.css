@@ -35,3 +35,12 @@
 
 /* the In VRChat section */
 .vr-install { margin-top: 18px; }
+
+/* narrow phones (320 to 380 wide): keep the header on one line */
+@media (max-width: 380px) {
+  .top { gap: 8px; }
+  .top nav { gap: 10px; flex-wrap: nowrap; }
+  .top nav a { font-size: 0.85rem; white-space: nowrap; }
+  .top-right { gap: 8px; }
+  .brand { gap: 6px; font-size: 1rem; }
+}
