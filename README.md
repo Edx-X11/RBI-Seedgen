@@ -15,6 +15,10 @@ A website, a free JSON API, and a Java 21 library and command with no dependenci
 
 ![RBI Seedgen's website with the seed of the day and phrase seeds](docs/screenshot.png)
 
+## Install it as an app
+
+Open [seeds.etworks.xyz](https://seeds.etworks.xyz/) and use your browser's Install option (on iPhone and iPad: Share, then Add to Home Screen). RBI Seedgen then has its own icon and window and opens with no connection, on phones, tablets and computers. The command-line tool is one `.jar` that runs wherever Java 21 does.
+
 ## What it does
 
 | | |
@@ -59,7 +63,7 @@ Download the jar from [Releases](https://github.com/Edx-X11/RBI-Seedgen/releases
 
 ```sh
 git clone https://github.com/Edx-X11/RBI-Seedgen
-cd seedgen && ./build.sh          # needs a Java 21 JDK; makes build/seedgen.jar and runs the tests
+cd RBI-Seedgen && ./build.sh          # needs a Java 21 JDK; makes build/seedgen.jar and runs the tests
 ```
 
 ## The Java library

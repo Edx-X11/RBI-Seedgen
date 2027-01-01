@@ -1,0 +1,32 @@
+/* RBI Seedgen on older browsers. Each block only applies where the browser lacks the newer feature the other
+   stylesheets use, so nothing here changes how the site looks on a current browser. Loaded last. */
+
+/* No color-mix() (before Safari 16.2, Chrome 111, Firefox 113): plain colours from the palette. */
+@supports not (background: color-mix(in srgb, red 50%, blue)) {
+  .top { background: var(--night0); }
+}
+
+/* No clamp() (before Safari 13.1, Chrome 79, Firefox 75): fixed sizes, a little smaller on phones. */
+@supports not (width: clamp(1px, 2px, 3px)) {
+  :root { --gutter: 28px; }
+  h2 { font: 600 1.8rem/1.2 var(--serif); }
+  .block { padding: 56px var(--gutter) 0; }
+  .foot { margin-top: 64px; }
+  .top nav > * + * { margin-left: 16px; }
+  .top-right > * + * { margin-left: 14px; }
+  @media (max-width: 520px) {
+    :root { --gutter: 18px; }
+      }
+}
+
+/* No inset (before Safari 14.1, Chrome 87, Firefox 66): the load screen still covers the page. */
+@supports not (inset: 0) {
+  .edx-load { top: 0; right: 0; bottom: 0; left: 0; }
+}
+
+/* Grids before `gap` was understood there (Safari 10.1 to 11.1): the older spelling. */
+@supports not (gap: 1px) {
+  .cards { grid-gap: 16px; }
+  .ticks { grid-gap: 12px; }
+  .split { grid-gap: 28px 40px; }
+}
