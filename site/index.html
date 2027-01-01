@@ -7,7 +7,7 @@
 <meta name="description" content="Make Minecraft: Java Edition seeds exactly as the game does: from any text, as a memorable three-word phrase, at random or the seed of the day. Export as txt, JSON, CSV, server.properties or NBT. Free and open source.">
 <meta name="theme-color" content="#0f080c" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#efe2e5" media="(prefers-color-scheme: light)">
-<script>try{var t=localStorage.getItem('edx-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('edx-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="canonical" href="https://seeds.etworks.xyz/">
 <meta property="og:title" content="RBI Seedgen">
 <meta property="og:description" content="Minecraft seeds exactly as the game makes them: from text, as phrases, at random or the seed of the day.">
@@ -17,6 +17,13 @@
 <meta property="og:image" content="https://seeds.etworks.xyz/static/img/icon-256.png">
 <meta name="twitter:card" content="summary">
 <meta name="author" content="Maddie/Matta (E_DX)">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RBI Seedgen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="application-name" content="RBI Seedgen">
+<link rel="apple-touch-icon" href="static/img/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="static/img/favicon-32.png">
 <link rel="icon" type="image/svg+xml" href="static/img/seedgen.svg">
 <link rel="preload" href="static/fonts/Gelasio.woff" as="font" type="font/woff" crossorigin>
@@ -24,6 +31,8 @@
 <link rel="stylesheet" href="static/base.css">
 <link rel="stylesheet" href="static/app.css">
 <link rel="stylesheet" href="static/edx-load.css">
+<link rel="stylesheet" href="static/compat.css">
+<script src="static/old.js"></script>
 <script src="static/edx-load.js"></script>
 <script type="application/ld+json">
 {
@@ -57,6 +66,7 @@
   <div class="top-right">
   <nav aria-label="Site">
     <a href="#make">Make</a>
+    <a class="wide" href="#app">Get the app</a>
     <a class="wide" href="#vault">Vault</a>
     <a class="wide" href="#how">How it works</a>
     <a class="wide" href="#api">API</a>
@@ -210,10 +220,19 @@ GET <a href="api/index.json">https://seeds.etworks.xyz/api/index.json</a></pre>
       <p id="release-line" class="release-line">Checking GitHub for the newest release…</p>
       <p>Or build it yourself with a Java 21 JDK:</p>
       <pre class="code">git clone https://github.com/Edx-X11/RBI-Seedgen
-cd seedgen && ./build.sh</pre>
+cd RBI-Seedgen && ./build.sh</pre>
       <p class="note">In code: <code>Seeds.fromText("Glacier")</code>, <code>Seeds.phrase()</code>, <code>Seeds.daily(LocalDate.now())</code> and <code>Export.write(Format.NBT, entries)</code>.</p>
     </div>
   </div>
+</section>
+
+<section class="block" id="app" aria-labelledby="app-title">
+  <h2 id="app-title">Get the app</h2>
+  <p class="intro">RBI Seedgen installs as an app straight from this page: its own icon and window, and it opens with no connection. Nothing to download, and it updates itself.</p>
+  <div class="row">
+    <button class="btn btn-primary" type="button" id="install-btn" hidden>Install RBI Seedgen</button>
+  </div>
+  <p class="note" id="install-how">Use your browser's <b>Install</b> or <b>Add to Home Screen</b> option.</p>
 </section>
 
 <section class="block" id="vrchat" aria-labelledby="vrchat-title">
@@ -263,5 +282,6 @@ cd seedgen && ./build.sh</pre>
 <script src="static/seedgen.js" defer></script>
 <script src="static/app.js" defer></script>
 <script src="static/theme.js" defer></script>
+<script src="static/install.js" defer></script>
 </body>
 </html>
