@@ -6,11 +6,12 @@
 (function () {
   'use strict';
   var box = document.getElementById('app');
-  var inApp = !!window.__TAURI__ || !!window.__TAURI_INTERNALS__;
+  var inApp = !!window.__TAURI__ || !!window.__TAURI_INTERNALS__ || !!window.__EDX_APP__;      // the downloaded apps
   var nav = window.navigator;
   var standalone = nav.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
 
-  if (!inApp && 'serviceWorker' in nav && location.protocol === 'https:') {
+  var local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';      // for the tests
+  if (!inApp && nav.serviceWorker && nav.serviceWorker.register && (location.protocol === 'https:' || local)) {
     window.addEventListener('load', function () { nav.serviceWorker.register('sw.js').then(null, function () {}); });
   }
   if (!box) return;
