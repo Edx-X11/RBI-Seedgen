@@ -229,14 +229,15 @@ def main():
             page.wait_for_selector(READY)
             check(not page.locator("#app").is_visible() and page.locator('a[href="#app"]:visible').count() == 0, label + ": Get the app and the links to it are hidden")
             context.close()
-        context = browser.new_context()
-        context.add_init_script("window.__TAURI__ = { opener: { openUrl: function () {} } };")
-        page = context.new_page()
-        page.goto(url)
-        page.wait_for_selector(READY)
-        check(not page.locator("#app").is_visible(), "inside the downloaded app, Get the app is hidden")
-        check(page.evaluate("navigator.serviceWorker.getRegistrations().then(function (r) { return r.length; })") == 0, "and the downloaded app registers no service worker")
-        context.close()
+        for label, script in (("the downloaded app", "window.__TAURI__ = { opener: { openUrl: function () {} } };"), ("the iPhone app", "window.__EDX_APP__ = 'ios';")):
+            context = browser.new_context()
+            context.add_init_script(script)
+            page = context.new_page()
+            page.goto(url)
+            page.wait_for_selector(READY)
+            check(not page.locator("#app").is_visible(), "inside " + label + ", Get the app is hidden")
+            check(page.evaluate("navigator.serviceWorker.getRegistrations().then(function (r) { return r.length; })") == 0, "and " + label + " registers no service worker")
+            context.close()
 
         # ------------------------------------------------------------ a phone
         for label, device in (("iPhone", "iPhone 13"), ("Android phone", "Pixel 7"), ("small phone", None)):
